@@ -1,0 +1,506 @@
+// Řemeslo v0.1 – Prisma 7
+generator client {
+  provider = "prisma-client"
+  output   = "../generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MembershipStatus {
+  invited
+  active
+  disabled
+}
+
+enum CustomerType {
+  person
+  company
+}
+
+enum AddressType {
+  billing
+  site
+  contact
+  other
+}
+
+enum JobStatus {
+  inquiry
+  planned
+  in_progress
+  done
+  ready_to_bill
+  closed
+  cancelled
+}
+
+enum WorkLogStatus {
+  submitted
+  approved
+  rejected
+}
+
+enum PurchaseStatus {
+  recorded
+  voided
+}
+
+enum TakenAtSource {
+  exif
+  manual
+  unknown
+}
+
+model Company {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  name            String
+  ico             String?
+  dic             String?
+  created_at      DateTime         @default(now()) @db.Timestamptz(3)
+  roles           Role[]
+  memberships     Membership[]
+  numberSequences NumberSequence[]
+  customers       Customer[]
+  auditLogs       AuditLog[]
+
+  @@map("companies")
+}
+
+model User {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  email         String       @unique
+  name          String
+  email_verified Boolean @default(false)
+  image         String?
+  updated_at    DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  sessions      Session[]
+  accounts      Account[]
+  created_at    DateTime     @default(now()) @db.Timestamptz(3)
+  memberships   Membership[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+model Permission {
+  code            String           @id
+  description     String
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model Role {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  company_id      String           @db.Uuid
+  name            String
+  company         Company          @relation(fields: [company_id], references: [id])
+  rolePermissions RolePermission[]
+  memberships     Membership[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, name])
+  @@map("roles")
+}
+
+model RolePermission {
+  company_id      String     @db.Uuid
+  role_id         String     @db.Uuid
+  permission_code String
+  role            Role       @relation(fields: [company_id, role_id], references: [company_id, id])
+  permission      Permission @relation(fields: [permission_code], references: [code])
+
+  @@id([company_id, role_id, permission_code])
+  @@map("role_permissions")
+}
+
+model Membership {
+  id                  String               @id @default(uuid(7)) @db.Uuid
+  company_id          String               @db.Uuid
+  user_id             String               @db.Uuid
+  role_id             String               @db.Uuid
+  status              MembershipStatus     @default(invited)
+  company             Company              @relation(fields: [company_id], references: [id])
+  user                User                 @relation(fields: [user_id], references: [id])
+  role                Role                 @relation(fields: [company_id, role_id], references: [company_id, id])
+  jobAssignments      JobAssignment[]
+  jobStatusHistories  JobStatusHistory[]
+  workLogs            WorkLog[]
+  diaryEntries        DiaryEntry[]
+  diaryEntryRevisions DiaryEntryRevision[]
+  purchaseDocuments   PurchaseDocument[]
+  files               File[]
+  billingExports      BillingExport[]
+  syncOperations      SyncOperation[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, user_id])
+  @@index([user_id])
+  @@map("memberships")
+}
+
+model NumberSequence {
+  company_id String  @db.Uuid
+  key        String
+  year       Int
+  next_value Int     @default(1)
+  company    Company @relation(fields: [company_id], references: [id])
+
+  @@id([company_id, key, year])
+  @@map("number_sequences")
+}
+
+model Customer {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  company_id        String            @db.Uuid
+  type              CustomerType
+  name              String
+  ico               String?
+  dic               String?
+  version           Int               @default(1)
+  archived_at       DateTime?         @db.Timestamptz(3)
+  company           Company           @relation(fields: [company_id], references: [id])
+  customerContacts  CustomerContact[]
+  customerAddresses CustomerAddress[]
+  jobs              Job[]
+
+  @@unique([company_id, id])
+  @@index([company_id, name])
+  @@map("customers")
+}
+
+model CustomerContact {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  company_id  String   @db.Uuid
+  customer_id String   @db.Uuid
+  name        String
+  phone       String?
+  email       String?
+  customer    Customer @relation(fields: [company_id, customer_id], references: [company_id, id])
+
+  @@index([company_id, customer_id])
+  @@map("customer_contacts")
+}
+
+model CustomerAddress {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  company_id  String      @db.Uuid
+  customer_id String      @db.Uuid
+  type        AddressType
+  street      String
+  city        String
+  zip         String
+  country     String      @default("CZ") @db.Char(2)
+  customer    Customer    @relation(fields: [company_id, customer_id], references: [company_id, id])
+  jobs        Job[]
+
+  @@unique([company_id, customer_id, id])
+  @@map("customer_addresses")
+}
+
+model Job {
+  id                      String                   @id @default(uuid(7)) @db.Uuid
+  company_id              String                   @db.Uuid
+  job_number              String
+  title                   String
+  status                  JobStatus                @default(inquiry)
+  customer_id             String                   @db.Uuid
+  site_address_id         String?                  @db.Uuid
+  customer_snapshot       Json
+  site_address_snapshot   Json?
+  version                 Int                      @default(1)
+  created_at              DateTime                 @default(now()) @db.Timestamptz(3)
+  archived_at             DateTime?                @db.Timestamptz(3)
+  customer                Customer                 @relation(fields: [company_id, customer_id], references: [company_id, id])
+  site_address            CustomerAddress?         @relation(fields: [company_id, customer_id, site_address_id], references: [company_id, customer_id, id], onDelete: Restrict)
+  jobAssignments          JobAssignment[]
+  jobStatusHistories      JobStatusHistory[]
+  workLogs                WorkLog[]
+  diaryEntries            DiaryEntry[]
+  purchaseItemAllocations PurchaseItemAllocation[]
+  billingExports          BillingExport[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, job_number])
+  @@index([company_id, status])
+  @@index([company_id, customer_id])
+  @@map("jobs")
+}
+
+model JobAssignment {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  company_id    String     @db.Uuid
+  job_id        String     @db.Uuid
+  membership_id String     @db.Uuid
+  valid_from    DateTime   @default(now()) @db.Timestamptz(3)
+  valid_to      DateTime?  @db.Timestamptz(3)
+  job           Job        @relation(fields: [company_id, job_id], references: [company_id, id])
+  membership    Membership @relation(fields: [company_id, membership_id], references: [company_id, id])
+
+  @@index([company_id, membership_id])
+  @@index([company_id, job_id])
+  @@map("job_assignments")
+}
+
+model JobStatusHistory {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  company_id  String     @db.Uuid
+  job_id      String     @db.Uuid
+  from_status JobStatus?
+  to_status   JobStatus
+  changed_by  String     @db.Uuid
+  changed_at  DateTime   @default(now()) @db.Timestamptz(3)
+  job         Job        @relation(fields: [company_id, job_id], references: [company_id, id])
+  author      Membership @relation(fields: [company_id, changed_by], references: [company_id, id])
+
+  @@index([company_id, job_id])
+  @@map("job_status_history")
+}
+
+model WorkLog {
+  id                 String              @id @db.Uuid
+  company_id         String              @db.Uuid
+  job_id             String              @db.Uuid
+  membership_id      String              @db.Uuid
+  started_at         DateTime            @db.Timestamptz(3)
+  ended_at           DateTime            @db.Timestamptz(3)
+  break_minutes      Int                 @default(0)
+  description        String?
+  status             WorkLogStatus       @default(submitted)
+  version            Int                 @default(1)
+  received_at        DateTime            @default(now()) @db.Timestamptz(3)
+  voided_at          DateTime?           @db.Timestamptz(3)
+  job                Job                 @relation(fields: [company_id, job_id], references: [company_id, id])
+  membership         Membership          @relation(fields: [company_id, membership_id], references: [company_id, id])
+  billingExportItems BillingExportItem[]
+
+  @@unique([company_id, id])
+  @@index([company_id, job_id])
+  @@index([company_id, membership_id, started_at])
+  @@map("work_logs")
+}
+
+model DiaryEntry {
+  id                  String               @id @db.Uuid
+  company_id          String               @db.Uuid
+  job_id              String               @db.Uuid
+  author_id           String               @db.Uuid
+  occurred_at         DateTime             @db.Timestamptz(3)
+  received_at         DateTime             @default(now()) @db.Timestamptz(3)
+  voided_at           DateTime?            @db.Timestamptz(3)
+  job                 Job                  @relation(fields: [company_id, job_id], references: [company_id, id])
+  author              Membership           @relation(fields: [company_id, author_id], references: [company_id, id])
+  diaryEntryRevisions DiaryEntryRevision[]
+  fileAttachments     FileAttachment[]
+
+  @@unique([company_id, id])
+  @@index([company_id, job_id, occurred_at])
+  @@map("diary_entries")
+}
+
+// aktuální text = revize s nejvyšším číslem
+model DiaryEntryRevision {
+  company_id String     @db.Uuid
+  entry_id   String     @db.Uuid
+  revision   Int
+  text       String
+  edited_by  String     @db.Uuid
+  edited_at  DateTime   @default(now()) @db.Timestamptz(3)
+  entry      DiaryEntry @relation(fields: [company_id, entry_id], references: [company_id, id])
+  editor     Membership @relation(fields: [company_id, edited_by], references: [company_id, id])
+
+  @@id([company_id, entry_id, revision])
+  @@map("diary_entry_revisions")
+}
+
+model PurchaseDocument {
+  id              String           @id @db.Uuid
+  company_id      String           @db.Uuid
+  supplier_name   String?
+  issued_on       DateTime?        @db.Date
+  total           Decimal          @db.Decimal(14, 2)
+  status          PurchaseStatus   @default(recorded)
+  created_by      String           @db.Uuid
+  created_at      DateTime         @default(now()) @db.Timestamptz(3)
+  version         Int              @default(1)
+  author          Membership       @relation(fields: [company_id, created_by], references: [company_id, id])
+  purchaseItems   PurchaseItem[]
+  fileAttachments FileAttachment[]
+
+  @@unique([company_id, id])
+  @@index([company_id, created_by])
+  @@map("purchase_documents")
+}
+
+model PurchaseItem {
+  id                      String                   @id @db.Uuid
+  company_id              String                   @db.Uuid
+  document_id             String                   @db.Uuid
+  name                    String
+  quantity                Decimal                  @default(1) @db.Decimal(14, 3)
+  unit                    String?
+  unit_price              Decimal?                 @db.Decimal(14, 4)
+  vat_rate                Decimal?                 @db.Decimal(5, 2)
+  total                   Decimal                  @db.Decimal(14, 2)
+  document                PurchaseDocument         @relation(fields: [company_id, document_id], references: [company_id, id])
+  purchaseItemAllocations PurchaseItemAllocation[]
+
+  @@unique([company_id, id])
+  @@index([company_id, document_id])
+  @@map("purchase_items")
+}
+
+model PurchaseItemAllocation {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  company_id         String              @db.Uuid
+  item_id            String              @db.Uuid
+  job_id             String              @db.Uuid
+  quantity           Decimal             @db.Decimal(14, 3)
+  amount             Decimal             @db.Decimal(14, 2)
+  item               PurchaseItem        @relation(fields: [company_id, item_id], references: [company_id, id])
+  job                Job                 @relation(fields: [company_id, job_id], references: [company_id, id])
+  billingExportItems BillingExportItem[]
+
+  @@unique([company_id, id])
+  @@index([company_id, job_id])
+  @@index([company_id, item_id])
+  @@map("purchase_item_allocations")
+}
+
+model File {
+  id              String           @id @db.Uuid
+  company_id      String           @db.Uuid
+  storage_key     String           @unique
+  mime_type       String
+  size_bytes      BigInt
+  sha256          String           @db.Char(64)
+  taken_at        DateTime?        @db.Timestamptz(3)
+  taken_at_source TakenAtSource    @default(unknown)
+  uploaded_at     DateTime?        @db.Timestamptz(3)
+  uploaded_by     String           @db.Uuid
+  uploader        Membership       @relation(fields: [company_id, uploaded_by], references: [company_id, id])
+  fileAttachments FileAttachment[]
+
+  @@unique([company_id, id])
+  @@map("files")
+}
+
+model FileAttachment {
+  id                   String            @id @default(uuid(7)) @db.Uuid
+  company_id           String            @db.Uuid
+  file_id              String            @db.Uuid
+  diary_entry_id       String?           @db.Uuid
+  purchase_document_id String?           @db.Uuid
+  file                 File              @relation(fields: [company_id, file_id], references: [company_id, id])
+  diary_entry          DiaryEntry?       @relation(fields: [company_id, diary_entry_id], references: [company_id, id], onDelete: Restrict)
+  purchase_document    PurchaseDocument? @relation(fields: [company_id, purchase_document_id], references: [company_id, id], onDelete: Restrict)
+
+  @@index([company_id, diary_entry_id])
+  @@index([company_id, purchase_document_id])
+  @@map("file_attachments")
+}
+
+model BillingExport {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  company_id         String              @db.Uuid
+  job_id             String              @db.Uuid
+  created_by         String              @db.Uuid
+  created_at         DateTime            @default(now()) @db.Timestamptz(3)
+  job                Job                 @relation(fields: [company_id, job_id], references: [company_id, id])
+  author             Membership          @relation(fields: [company_id, created_by], references: [company_id, id])
+  billingExportItems BillingExportItem[]
+
+  @@unique([company_id, id])
+  @@map("billing_exports")
+}
+
+model BillingExportItem {
+  id            String                  @id @default(uuid(7)) @db.Uuid
+  company_id    String                  @db.Uuid
+  export_id     String                  @db.Uuid
+  work_log_id   String?                 @db.Uuid
+  allocation_id String?                 @db.Uuid
+  voided_at     DateTime?               @db.Timestamptz(3)
+  export        BillingExport           @relation(fields: [company_id, export_id], references: [company_id, id])
+  work_log      WorkLog?                @relation(fields: [company_id, work_log_id], references: [company_id, id], onDelete: Restrict)
+  allocation    PurchaseItemAllocation? @relation(fields: [company_id, allocation_id], references: [company_id, id], onDelete: Restrict)
+
+  @@map("billing_export_items")
+}
+
+model SyncOperation {
+  company_id    String     @db.Uuid
+  mutation_id   String     @db.Uuid
+  membership_id String     @db.Uuid
+  entity        String
+  entity_id     String     @db.Uuid
+  result        Json
+  received_at   DateTime   @default(now()) @db.Timestamptz(3)
+  membership    Membership @relation(fields: [company_id, membership_id], references: [company_id, id])
+
+  @@id([company_id, mutation_id])
+  @@map("sync_operations")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  company_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  action     String
+  entity     String
+  entity_id  String   @db.Uuid
+  data       Json?
+  at         DateTime @default(now()) @db.Timestamptz(3)
+  company    Company  @relation(fields: [company_id], references: [id])
+  user       User     @relation(fields: [user_id], references: [id])
+
+  @@index([company_id, entity, entity_id])
+  @@map("audit_logs")
+}
+
+// Tabulky přihlašování (Better Auth). Nejsou firemní, proto bez company_id.
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  user_id    String   @db.Uuid
+  token      String   @unique
+  expires_at DateTime @db.Timestamptz(3)
+  ip_address String?
+  user_agent String?
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([user_id])
+  @@map("sessions")
+}
+
+model Account {
+  id                       String    @id @default(uuid(7)) @db.Uuid
+  user_id                  String    @db.Uuid
+  account_id               String
+  provider_id              String
+  password                 String?
+  access_token             String?
+  refresh_token            String?
+  id_token                 String?
+  access_token_expires_at  DateTime? @db.Timestamptz(3)
+  refresh_token_expires_at DateTime? @db.Timestamptz(3)
+  scope                    String?
+  created_at               DateTime  @default(now()) @db.Timestamptz(3)
+  updated_at               DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  user                     User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([user_id])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  identifier String
+  value      String
+  expires_at DateTime @db.Timestamptz(3)
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@index([identifier])
+  @@map("verifications")
+}
