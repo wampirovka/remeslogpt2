@@ -6,6 +6,18 @@ DECLARE
   rls_enabled boolean;
   rls_forced boolean;
 BEGIN
+  IF NOT has_table_privilege('remeslo_web', 'permissions', 'SELECT')
+     OR has_table_privilege('remeslo_web', 'permissions', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'permissions', 'UPDATE') THEN
+    RAISE EXCEPTION 'remeslo_web must read, but not mutate, permissions';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'customers.view')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'customers.create')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.create') THEN
+    RAISE EXCEPTION 'Required customer/job permission codes are missing';
+  END IF;
+
   IF NOT has_table_privilege('remeslo_web', 'memberships', 'SELECT') THEN
     RAISE EXCEPTION 'remeslo_web must be able to read memberships';
   END IF;
