@@ -28,7 +28,6 @@ export async function createPurchaseDocument(formData: FormData) {
   const issuedOnValue = String(formData.get("issued_on") ?? "");
   const currency = String(formData.get("currency") ?? "").trim().toUpperCase();
   const note = String(formData.get("note") ?? "").trim();
-  const rawItems = String(formData.get("items_json") ?? "");
 
   if (!supplierName || supplierName.length > 200) throw new Error("Vyplňte dodavatele (max. 200 znaků).");
   if (supplierDocumentNumber.length > 100) throw new Error("Číslo dokladu může mít nejvýše 100 znaků.");

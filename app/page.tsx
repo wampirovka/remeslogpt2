@@ -59,7 +59,7 @@ export default async function Page({
       <nav className="main-nav">
         <Link href="/" aria-current="page">Přehled</Link>
         <Link href="/customers">Zákazníci</Link>
-        {(permissions.has("*") || permissions.has("jobs.worklog.create") || permissions.has("jobs.worklog.review") || permissions.has("jobs.view_all")) && <Link href="/worklogs">Pracovní výkazy</Link>
+        {(permissions.has("*") || permissions.has("jobs.worklog.create") || permissions.has("jobs.worklog.review") || permissions.has("jobs.view_all")) && <Link href="/worklogs">Pracovní výkazy</Link>}
         {(permissions.has("*") || permissions.has("purchases.view")) && <Link href="/purchases">Nákupy a materiál</Link>}
         {(permissions.has("*") || permissions.has("jobs.create")) && <Link href="/jobs/new">+ Nová zakázka</Link>}
       </nav>

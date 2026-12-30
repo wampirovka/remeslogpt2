@@ -3,10 +3,9 @@
 import { useState } from "react";
 
 type Line = { key: number; name: string; quantity: string; unit: string; total: string };
-let nextKey = 1;
-
 export default function PurchaseForm({ action }: { action: (formData: FormData) => void | Promise<void> }) {
-  const [lines, setLines] = useState<Line[]>([{ key: nextKey++, name: "", quantity: "1", unit: "ks", total: "" }]);
+  const [nextKey, setNextKey] = useState(2);
+  const [lines, setLines] = useState<Line[]>([{ key: 1, name: "", quantity: "1", unit: "ks", total: "" }]);
   const estimatedTotal = lines.reduce((sum, line) => sum + (Number(line.total) || 0), 0);
 
   function updateLine(key: number, field: keyof Omit<Line, "key">, value: string) {
@@ -25,7 +24,12 @@ export default function PurchaseForm({ action }: { action: (formData: FormData) 
         <label>Měna<select name="currency" defaultValue="CZK"><option value="CZK">CZK</option><option value="EUR">EUR</option><option value="USD">USD</option></select></label>
         <label className="purchase-note">Poznámka<input name="note" maxLength={2000} placeholder="Volitelná poznámka" /></label>
       </div>
-      <div className="purchase-lines-heading"><h3>Položky dokladu</h3><button type="button" className="secondary-button" onClick={() => setLines((current) => current.length < 50 ? [...current, { key: nextKey++, name: "", quantity: "1", unit: "ks", total: "" }] : current)}>+ Přidat položku</button></div>
+      <div className="purchase-lines-heading"><h3>Položky dokladu</h3><button type="button" className="secondary-button" onClick={() => {
+        if (lines.length < 50) {
+          setLines((current) => [...current, { key: nextKey, name: "", quantity: "1", unit: "ks", total: "" }]);
+          setNextKey((current) => current + 1);
+        }
+      }}>+ Přidat položku</button></div>
       <div className="purchase-lines">
         {lines.map((line, index) => (
           <div className="purchase-line" key={line.key}>
