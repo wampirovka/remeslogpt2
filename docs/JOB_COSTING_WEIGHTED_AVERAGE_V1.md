@@ -1,0 +1,64 @@
+# Job costing V1 – weighted-average design
+
+## Status
+Approved direction: use a moving weighted-average cost for internal job costing. This document defines the first implementation boundary; it does not change the tax-evidence or cash-accounting model.
+
+## Three separate ledgers
+
+1. **Tax evidence / cash flow** – an expense is recognized according to the company's tax-evidence rules and the actual payment. A purchase document or stock receipt is not itself a second cash expense.
+2. **Physical stock** – the append-only stock ledger remains the source of quantities.
+3. **Internal job costing** – material consumption and approved work time are assigned internal costs for comparing estimate, actual cost and billing. These values never create financial movements or tax-evidence entries.
+
+The same purchase must therefore never be counted once as a paid expense and again as a second cash expense when material is consumed. Consumption only transfers an internal stock value to a job-cost entry.
+
+## Material valuation
+
+- Valuation key: company + material + stock location. The current UI has one default location, but the key supports multiple locations.
+- Method: moving weighted average (vážený aritmetický průměr).
+- Every valued receipt increases quantity and value. The new average is (previous stock value + receipt value) / (previous quantity + receipt quantity).
+- Consumption captures the current average unit cost in an immutable snapshot on the consumption line and creates an internal material cost for the selected job.
+- A return from a job reverses the value originally assigned to that job where the source consumption can be identified. If a return cannot be linked to a specific consumption, it must be valued at the current stock average and explicitly marked as such.
+- Inventory adjustments require an explicit valuation amount or a controlled carry-forward rule; they must not silently introduce zero-cost stock.
+- Corrections are compensating movements. Historical snapshots are never rewritten.
+
+### Cost basis and currencies
+
+A purchase item's total and VAT rate alone do not prove whether the entered amount is net or gross, nor whether VAT is recoverable for the company. Foreign-currency documents also need an explicit CZK conversion basis. Therefore:
+- do not silently assume that a purchase item total is a net cost or a gross cost;
+- add a company costing setting for the internal material cost basis (gross / net where applicable) and the conversion source/rate for foreign-currency receipts;
+- until a receipt has a reliable CZK unit cost, quantity stock may be received but its value is marked unvalued; affected stock and job-cost totals must visibly report incomplete valuation;
+- no tax classification or tax deduction is inferred from this internal cost.
+
+## Labour costing
+
+- Approved work logs contribute hours only; submitted and rejected logs do not.
+- Store a company-configurable hourly internal cost rate with effective dates, optionally overridden per worker. No default rate is invented.
+- When a work log is approved, its cost is calculated from net minutes (elapsed minutes minus break) and the applicable rate for the work date.
+- Rate changes do not rewrite previously approved work-log cost snapshots. Corrections use an audited correction entry.
+- Employee-facing views must not expose internal rates, margins or profit unless explicitly authorized.
+
+## Job-cost projection
+
+The job-cost view groups immutable source entries by job and category:
+- materials consumed;
+- approved labour;
+- other direct costs, when supported later.
+
+It must show quantity/hours, unit, source reference, cost basis, valuation completeness and the time of calculation. Estimate, actual cost, customer billing and cash/tax evidence remain separate figures.
+
+## Implementation stages
+
+1. Add cost-basis and valuation metadata to stock movements; test weighted-average receipts, partial receipts, consumption snapshots, returns, adjustments, concurrency and unvalued stock.
+2. Add company/worker hourly-rate configuration and immutable approved-worklog cost snapshots; test effective dates and corrections.
+3. Add a permission-filtered job-cost overview and compare estimate vs actual when estimate models are implemented.
+4. Later connect job-cost outputs to billing suggestions. Never automatically turn a job-cost entry into an invoice or financial movement.
+
+## Security and integrity
+
+- All new tables/columns remain tenant-scoped with forced RLS and composite tenant foreign keys.
+- Stock ledger remains append-only. Cost snapshots are written atomically with the stock movement.
+- Financial and cost entries are audited in the same transaction as their source action.
+- A job-cost query must enforce company scope and job access independently of UI filtering.
+- Monetary values use fixed-precision decimals; no JavaScript floating-point arithmetic for authoritative calculations.
+- Weighted-average updates for the same company/material/location must serialize to prevent race conditions.
+- Historical values are immutable; rate or valuation corrections append a new correction record.
