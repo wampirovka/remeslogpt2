@@ -1,4 +1,4 @@
-import { createReadStream, promises as fs } from "node:fs";
+import { constants, createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -53,7 +53,10 @@ export async function writeLocalObject(key: string, data: Uint8Array) {
 }
 
 export function openLocalObject(key: string) {
-  return createReadStream(pathFromStorageKey(key));
+  // O_NOFOLLOW prevents a replaced object from redirecting reads outside the private store.
+  return createReadStream(pathFromStorageKey(key), {
+    flags: constants.O_RDONLY | constants.O_NOFOLLOW,
+  });
 }
 
 export async function localObjectExists(key: string) {
