@@ -43,7 +43,7 @@ export default async function JobDetailPage({
   const canViewInternalCosts = context.permissions.has("*");
   const canConsumeStock = context.permissions.has("*") || context.permissions.has("stock.consume");
   const canReturnStock = context.permissions.has("*") || context.permissions.has("stock.return");
-  const [job, activeMembers, materialAllocations, stockLocation, stockMaterials, stockEntries, jobCostSummary] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+  const [job, activeMembers, materialAllocations, stockLocation, stockMaterials, stockEntries, returnableLines, jobCostSummary] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
         id,
@@ -110,9 +110,29 @@ export default async function JobDetailPage({
       orderBy: { movement: { created_at: "desc" } },
       take: 100,
     }) : [];
+    const returnable = foundJob && canReturnStock ? await tx.$queryRaw<Array<{
+      id: string; material_name: string; quantity_remaining: string; unit: string | null;
+    }>>`
+      SELECT origin.id::text, m.name AS material_name,
+        (origin.quantity - COALESCE(SUM(ret.quantity), 0))::text AS quantity_remaining,
+        origin.unit_snapshot AS unit
+      FROM stock_movement_lines origin
+      JOIN stock_movements origin_movement
+        ON origin_movement.company_id = origin.company_id AND origin_movement.id = origin.movement_id
+      JOIN materials m ON m.company_id = origin.company_id AND m.id = origin.material_id
+      LEFT JOIN stock_movement_lines ret
+        ON ret.company_id = origin.company_id AND ret.reverses_line_id = origin.id
+      WHERE origin.company_id = ${context.membership.company_id}::uuid
+        AND origin.job_id = ${id}::uuid AND origin_movement.movement_type = 'consumption'
+        AND origin.direction = 'out'
+      GROUP BY origin.id, origin.quantity, origin.unit_snapshot, m.name
+      HAVING origin.quantity - COALESCE(SUM(ret.quantity), 0) > 0
+      ORDER BY m.name, origin.id
+    ` : [];
     const costs = foundJob && canViewInternalCosts ? await tx.$queryRaw<Array<{
       material_cost_czk: string;
       unvalued_material_lines: bigint;
+      unlinked_returns: bigint;
       labor_cost_czk: string;
       unvalued_work_logs: bigint;
       approved_minutes: bigint;
@@ -122,11 +142,15 @@ export default async function JobDetailPage({
           FROM stock_movement_lines sml
           JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
           WHERE sml.company_id = ${context.membership.company_id}::uuid AND sml.job_id = ${id}::uuid
-            AND sm.movement_type = 'consumption' AND sml.cost_total_czk IS NOT NULL), 0)::text AS material_cost_czk,
+            AND sm.movement_type IN ('consumption', 'return') AND sml.cost_total_czk IS NOT NULL), 0)::text AS material_cost_czk,
         (SELECT COUNT(*) FROM stock_movement_lines sml
           JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
           WHERE sml.company_id = ${context.membership.company_id}::uuid AND sml.job_id = ${id}::uuid
-            AND sm.movement_type = 'consumption' AND sml.cost_total_czk IS NULL) AS unvalued_material_lines,
+            AND sm.movement_type IN ('consumption', 'return') AND sml.cost_total_czk IS NULL) AS unvalued_material_lines,
+        (SELECT COUNT(*) FROM stock_movement_lines sml
+          JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
+          WHERE sml.company_id = ${context.membership.company_id}::uuid AND sml.job_id = ${id}::uuid
+            AND sm.movement_type = 'return' AND sml.reverses_line_id IS NULL) AS unlinked_returns,
         COALESCE((SELECT SUM(wl.labor_cost_snapshot_czk) FROM work_logs wl
           WHERE wl.company_id = ${context.membership.company_id}::uuid AND wl.job_id = ${id}::uuid
             AND wl.status = 'approved' AND wl.voided_at IS NULL), 0)::text AS labor_cost_czk,
@@ -137,7 +161,7 @@ export default async function JobDetailPage({
           WHERE wl.company_id = ${context.membership.company_id}::uuid AND wl.job_id = ${id}::uuid
             AND wl.status = 'approved' AND wl.voided_at IS NULL), 0) AS approved_minutes
     ` : [];
-    return [foundJob, members, allocations, location, materials, entries, costs[0] ?? null] as const;
+    return [foundJob, members, allocations, location, materials, entries, returnable, costs[0] ?? null] as const;
   });
   if (!job) notFound();
 
@@ -234,7 +258,7 @@ export default async function JobDetailPage({
           <div className="job-material-row"><strong>Celkem oceněno</strong><strong>{(Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk)).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
         </div>
         <p>Vratky materiálu zatím nejsou započtené do nákladů zakázky, protože nejsou propojené s původním výdejem.</p>
-        {(Number(jobCostSummary.unvalued_material_lines) > 0 || Number(jobCostSummary.unvalued_work_logs) > 0) && <p role="status">Pozor: {Number(jobCostSummary.unvalued_material_lines)} skladových pohybů a {Number(jobCostSummary.unvalued_work_logs)} schválených výkazů nemá úplné ocenění. Zobrazený součet je proto neúplný. Vratky zatím nejsou propojené s původním výdejem a do oceněné spotřeby se proto nezapočítávají.</p>}
+        {(Number(jobCostSummary.unvalued_material_lines) > 0 || Number(jobCostSummary.unvalued_work_logs) > 0 || Number(jobCostSummary.unlinked_returns) > 0) && <p role="status">Pozor: {Number(jobCostSummary.unvalued_material_lines)} skladových pohybů, {Number(jobCostSummary.unvalued_work_logs)} schválených výkazů nemá úplné ocenění a {Number(jobCostSummary.unlinked_returns)} starších vratek nemá vazbu na původní výdej. Zobrazený součet proto může být neúplný.</p>}
       </section>}
 
       {canViewPurchaseCosts && <section className="job-material-costs">
@@ -254,13 +278,15 @@ export default async function JobDetailPage({
 
       {canViewStock && stockLocation && <section className="job-material-costs">
         <div className="section-heading"><div><div className="eyebrow">SKLADOVÁ EVIDENCE</div><h2>Spotřeba materiálu</h2></div><Link href="/stock">Otevřít sklad</Link></div>
-        {(canConsumeStock || canReturnStock) && stockMaterials.length > 0 ? <form action={recordJobStockMovement} className="purchase-allocation-form">
+        {(canConsumeStock && stockMaterials.length > 0) || (canReturnStock && returnableLines.length > 0) ? <form action={recordJobStockMovement} className="purchase-allocation-form">
           <input type="hidden" name="job_id" value={job.id} />
-          <label>Materiál<select name="material_id" required defaultValue=""><option value="" disabled>Vyberte materiál</option>{stockMaterials.map((material) => <option key={material.id} value={material.id}>{material.name} · skladem {Number(material.quantity).toLocaleString("cs-CZ")} {material.unit || "ks"}</option>)}</select></label>
           <label>Typ pohybu<select name="movement_type" defaultValue={canConsumeStock ? "consumption" : "return"}>{canConsumeStock && <option value="consumption">Spotřeba na zakázce</option>}{canReturnStock && <option value="return">Vrácení ze zakázky</option>}</select></label>
+          {canConsumeStock && <label>Materiál pro spotřebu<select name="material_id" defaultValue=""><option value="">Vyberte materiál</option>{stockMaterials.map((material) => <option key={material.id} value={material.id}>{material.name} · skladem {Number(material.quantity).toLocaleString("cs-CZ")} {material.unit || "ks"}</option>)}</select></label>}
+          {canReturnStock && <label>Původní spotřeba pro vratku<select name="consumption_line_id" defaultValue=""><option value="">Vyberte původní výdej</option>{returnableLines.map((line) => <option key={line.id} value={line.id}>{line.material_name} · zbývá vrátit {Number(line.quantity_remaining).toLocaleString("cs-CZ")} {line.unit || "ks"}</option>)}</select></label>}
           <label>Množství<input name="quantity" type="number" min="0.001" step="0.001" required /></label>
           <button type="submit">Zapsat pohyb</button>
-        </form> : <p>{canConsumeStock || canReturnStock ? "Na skladě zatím není žádný materiál k výdeji." : "Nemáte oprávnění zapisovat skladové pohyby."}</p>}
+          <small>U vratky vyberte konkrétní původní spotřebu. Systém nepovolí vrátit více, než bylo z tohoto výdeje vydáno.</small>
+        </form> : <p>{canConsumeStock || canReturnStock ? "Pro spotřebu není dostupný materiál nebo neexistuje vratitelný výdej." : "Nemáte oprávnění zapisovat skladové pohyby."}</p>}
         {stockEntries.length > 0 && <div className="purchase-allocations">
           <strong>Historie spotřeby a vratek</strong>
           {stockEntries.map((entry) => (
