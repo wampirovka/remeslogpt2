@@ -61,6 +61,11 @@ enum StockMovementType {
   adjustment_out
 }
 
+enum JobCostPlanStatus {
+  draft
+  published
+}
+
 enum StockDirection {
   in
   out
@@ -89,6 +94,8 @@ model Company {
   stockLocations   StockLocation[]
   stockMovements   StockMovement[]
   laborCostRates  LaborCostRate[]
+  jobCostPlans    JobCostPlan[]
+  jobCostPlanVersions JobCostPlanVersion[]
 
   @@map("companies")
 }
@@ -167,6 +174,9 @@ model Membership {
   stockMovements      StockMovement[]
   laborCostRates      LaborCostRate[]
   laborRatesCreated   LaborCostRate[] @relation("LaborCostRateCreator")
+  jobCostPlansCreated JobCostPlan[] @relation("JobCostPlanCreator")
+  jobCostPlanVersionsCreated JobCostPlanVersion[] @relation("JobCostPlanVersionCreator")
+  jobCostPlanVersionsPublished JobCostPlanVersion[] @relation("JobCostPlanVersionPublisher")
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
@@ -301,6 +311,7 @@ model Job {
   billingExports          BillingExport[]
   portalTokens            CustomerPortalAccessToken[]
   stockMovementLines      StockMovementLine[]
+  jobCostPlans            JobCostPlan[]
 
   @@unique([company_id, id])
   @@unique([company_id, customer_id, id])
@@ -558,6 +569,63 @@ model StockMovementLine {
   @@index([company_id, purchase_item_id])
   @@index([company_id, reverses_line_id], map: "stock_lines_company_reverses_line_idx")
   @@map("stock_movement_lines")
+}
+
+
+model JobCostPlan {
+  id         String               @id @db.Uuid
+  company_id String               @db.Uuid
+  job_id     String               @db.Uuid
+  created_by String               @db.Uuid
+  created_at DateTime             @default(now()) @db.Timestamptz(3)
+  job        Job                  @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
+  creator    Membership           @relation("JobCostPlanCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  versions   JobCostPlanVersion[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, job_id])
+  @@map("job_cost_plans")
+}
+
+model JobCostPlanVersion {
+  id            String            @id @db.Uuid
+  company_id    String            @db.Uuid
+  plan_id       String            @db.Uuid
+  version_number Int
+  status        JobCostPlanStatus @default(draft)
+  title         String            @default("Rozpočet zakázky") @db.VarChar(200)
+  reason        String?           @db.VarChar(900)
+  created_by    String            @db.Uuid
+  created_at    DateTime          @default(now()) @db.Timestamptz(3)
+  published_by  String?           @db.Uuid
+  published_at  DateTime?         @db.Timestamptz(3)
+  plan          JobCostPlan       @relation(fields: [company_id, plan_id], references: [company_id, id], onDelete: Restrict)
+  creator       Membership        @relation("JobCostPlanVersionCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  publisher     Membership?       @relation("JobCostPlanVersionPublisher", fields: [company_id, published_by], references: [company_id, id], onDelete: Restrict)
+  items         JobCostPlanItem[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, plan_id, version_number])
+  @@index([company_id, plan_id, version_number(sort: Desc)])
+  @@map("job_cost_plan_versions")
+}
+
+model JobCostPlanItem {
+  id            String            @id @db.Uuid
+  company_id    String            @db.Uuid
+  version_id    String            @db.Uuid
+  category      String            @db.VarChar(32)
+  description   String            @db.VarChar(500)
+  quantity      Decimal           @db.Decimal(14, 3)
+  unit          String?           @db.VarChar(20)
+  unit_cost_czk Decimal           @db.Decimal(14, 2)
+  sort_order    Int               @default(0)
+  created_at    DateTime          @default(now()) @db.Timestamptz(3)
+  version       JobCostPlanVersion @relation(fields: [company_id, version_id], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@index([company_id, version_id, sort_order])
+  @@map("job_cost_plan_items")
 }
 
 model StockValuationBalance {
