@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "../../../../../lib/auth";
-import { db, withContext } from "../../../../../lib/db";
+import { withContext } from "../../../../../lib/db";
 import { requireMembership } from "../../../../../lib/session";
 import { getPortalAttachment } from "../../../../../lib/portal-attachment";
 import { openLocalObject } from "../../../../../lib/storage/local-filesystem";
