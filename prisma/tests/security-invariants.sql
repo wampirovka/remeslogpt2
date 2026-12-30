@@ -92,7 +92,16 @@ BEGIN
       RAISE EXCEPTION 'RLS must be enabled and forced on %', protected_table;
     END IF;
   END LOOP;
-END $$;
+
+  IF NOT has_table_privilege('remeslo_web', 'stock_movements', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'stock_movements', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'stock_movements', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'stock_movements', 'DELETE')
+     OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'DELETE') THEN
+    RAISE EXCEPTION 'Stock ledger must be append-only for the web role';
+  END IF;
+END $;
 
 
 -- Trigger musí chránit audit i proti omylem udělenému právu DB ownera.
@@ -157,12 +166,3 @@ BEGIN
   END IF;
 END $$;
 ROLLBACK;
-
-  IF NOT has_table_privilege('remeslo_web', 'stock_movements', 'SELECT')
-     OR NOT has_table_privilege('remeslo_web', 'stock_movements', 'INSERT')
-     OR has_table_privilege('remeslo_web', 'stock_movements', 'UPDATE')
-     OR has_table_privilege('remeslo_web', 'stock_movements', 'DELETE')
-     OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'UPDATE')
-     OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'DELETE') THEN
-    RAISE EXCEPTION 'Stock ledger must be append-only for the web role';
-  END IF;
