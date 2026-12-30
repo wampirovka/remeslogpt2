@@ -62,7 +62,9 @@ It must show quantity/hours, unit, source reference, cost basis, valuation compl
 - Rates are append-only. A later rate is a new row and does not rewrite approved work logs.
 - Approval snapshots net minutes, hourly rate and calculated labour cost in the same transaction as the approval. If no applicable rate exists, the approved time is retained and marked as unvalued.
 - The database blocks changes to labour-cost snapshots after approval.
-- The job detail shows valued material consumption, approved labour cost, and counts of unvalued source entries. Only OWNER/ADMIN can see these amounts. Returns are not yet netted into job cost because return movements are not linked to their originating consumption; the UI states this limitation explicitly.
+- The job detail shows valued material consumption net of linked returns, approved labour cost, and counts of unvalued source entries. Only OWNER/ADMIN can see these amounts.
+- New material returns must reference the exact original consumption line. The database limits cumulative returns to that line's quantity and restores its exact cost snapshot; partial-return rounding residue is assigned to the final return.
+- Historical returns created before source linking remain unlinked. Their job/material is blocked from additional linked returns until reconciliation, and the cost overview flags them as incomplete.
 
 ### Remaining stages
 1. Add SQL regression tests for rate precedence, effective dates, missing rates and approved-snapshot immutability.
