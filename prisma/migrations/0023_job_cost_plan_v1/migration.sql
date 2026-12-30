@@ -59,6 +59,8 @@ CREATE TABLE job_cost_plan_items (
 
 CREATE INDEX job_cost_plan_versions_lookup_idx
   ON job_cost_plan_versions(company_id, plan_id, version_number DESC);
+CREATE UNIQUE INDEX job_cost_plan_one_draft_per_plan_uq
+  ON job_cost_plan_versions(company_id, plan_id) WHERE status = 'draft';
 CREATE INDEX job_cost_plan_items_version_idx
   ON job_cost_plan_items(company_id, version_id, sort_order);
 
