@@ -34,7 +34,7 @@ CREATE TABLE job_direct_costs (
   ),
   CONSTRAINT job_direct_costs_void_state_chk CHECK (
     (voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL)
-    OR (voided_at IS NOT NULL AND voided_by IS NOT NULL AND length(trim(void_reason)) >= 5)
+    OR (voided_at IS NOT NULL AND voided_by IS NOT NULL AND void_reason IS NOT NULL AND length(trim(void_reason)) >= 5)
   )
 );
 CREATE UNIQUE INDEX job_direct_costs_allocation_uq
@@ -79,7 +79,7 @@ BEGIN
          OLD.created_by,OLD.created_at) THEN
     RAISE EXCEPTION 'Job direct cost details are immutable; create a correcting record.' USING ERRCODE='55000';
   END IF;
-  IF OLD.voided_at IS NOT NULL OR NEW.voided_at IS NULL OR NEW.voided_by IS NULL OR length(trim(NEW.void_reason))<5 THEN
+  IF OLD.voided_at IS NOT NULL OR NEW.voided_at IS NULL OR NEW.voided_by IS NULL OR COALESCE(length(trim(NEW.void_reason)),0)<5 THEN
     RAISE EXCEPTION 'A direct cost can only be voided once with an author and reason.' USING ERRCODE='55000';
   END IF;
   RETURN NEW;
