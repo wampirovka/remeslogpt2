@@ -1,6 +1,5 @@
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
-import { Readable } from "node:stream";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -48,6 +47,7 @@ function pathFromStorageKey(key: string) {
 /** Creates an immutable object. Existing keys are never overwritten. */
 export async function writeLocalObject(key: string, data: Uint8Array) {
   const target = pathFromStorageKey(key);
+  await ensurePrivateDirectory(storageRoot());
   await ensurePrivateDirectory(path.dirname(target));
   await fs.writeFile(target, data, { flag: "wx", mode: 0o600 });
 }
@@ -73,18 +73,4 @@ export async function deleteLocalObject(key: string) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-}
-
-export async function readLocalObject(key: string) {
-  return new Promise<Buffer>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    const stream = openLocalObject(key);
-    stream.on("data", (chunk: Buffer | string) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-    stream.on("error", reject);
-    stream.on("end", () => resolve(Buffer.concat(chunks)));
-  });
-}
-
-export function localObjectStream(key: string): Readable {
-  return openLocalObject(key);
 }
