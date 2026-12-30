@@ -10,8 +10,12 @@ const q = (sql, v) => c.query(`${sql} ON CONFLICT DO NOTHING`, v);
 await c.query("BEGIN");
 await q("INSERT INTO permissions(code,description) VALUES ('jobs.view_all','Vidět všechny zakázky')");
 await q("INSERT INTO companies(id,name) VALUES ($1,'Druhá firma')", [id(10)]);
-for (const [rid, company, name] of [[11, 1, "Majitel"], [12, 1, "Zaměstnanec"], [13, 10, "Zaměstnanec"]])
-  await q("INSERT INTO roles(id,company_id,name) VALUES ($1,$2,$3)", [id(rid), id(company), name]);
+for (const [rid, company, name, systemKey] of [
+  [11, 1, "Majitel", "OWNER"],
+  [12, 1, "Zaměstnanec", "EMPLOYEE"],
+  [13, 10, "Zaměstnanec", "EMPLOYEE"],
+])
+  await q("INSERT INTO roles(id,company_id,name,system_key) VALUES ($1,$2,$3,$4)", [id(rid), id(company), name, systemKey]);
 await q("INSERT INTO role_permissions(company_id,role_id,permission_code) VALUES ($1,$2,'jobs.view_all')", [id(1), id(11)]);
 for (const [uid, email, name] of [[20, "majitel@demo.cz", "Majitel Demo"], [21, "zamestnanec@demo.cz", "Zaměstnanec Demo"]]) {
   await q("INSERT INTO users(id,email,name) VALUES ($1,$2,$3)", [id(uid), email, name]);
