@@ -125,6 +125,17 @@ export default async function JobDetailPage({
       WHERE origin.company_id = ${context.membership.company_id}::uuid
         AND origin.job_id = ${id}::uuid AND origin_movement.movement_type = 'consumption'
         AND origin.direction = 'out'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM stock_movement_lines legacy_return
+          JOIN stock_movements legacy_movement
+            ON legacy_movement.company_id = legacy_return.company_id AND legacy_movement.id = legacy_return.movement_id
+          WHERE legacy_return.company_id = origin.company_id
+            AND legacy_return.job_id = origin.job_id
+            AND legacy_return.material_id = origin.material_id
+            AND legacy_movement.movement_type = 'return'
+            AND legacy_return.reverses_line_id IS NULL
+        )
       GROUP BY origin.id, origin.quantity, origin.unit_snapshot, m.name
       HAVING origin.quantity - COALESCE(SUM(ret.quantity), 0) > 0
       ORDER BY m.name, origin.id
