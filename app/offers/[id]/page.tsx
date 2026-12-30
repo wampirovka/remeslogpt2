@@ -58,7 +58,7 @@ export default async function OfferDetailPage({params,searchParams}:{params:Prom
       {draft&&canPublish&&<form action={publishOffer}><input type="hidden" name="offer_id" value={offer.id}/><button className="primary-button" type="submit" disabled={draft.items.length===0}>Publikovat tuto verzi</button><p className="muted">Publikací se verze uzamkne. Další změny budou patřit do nové verze.</p></form>}
     </section>}
     <section className="dashboard-section"><div className="section-heading"><div><div className="eyebrow">HISTORIE</div><h2>Verze nabídky</h2></div></div>
-      <div className="job-list">{offer.versions.map(v=><div className="job-row" key={v.id}><div className="job-main"><strong>Verze {v.version_number} · {v.title}</strong><span>{v.status==="published"?"Publikováno "+v.published_at?.toLocaleString("cs-CZ"):"Rozpracovaný koncept"}</span></div><strong>{money(v.total)}</strong></div>)}</div>
+      <div className="job-list">{offer.versions.map(v=><div className="job-row" key={v.id}><div className="job-main"><strong>Verze {v.version_number} · {v.title}</strong><span>{v.status==="published"?"Publikováno "+v.published_at?.toLocaleString("cs-CZ"):"Rozpracovaný koncept"}</span></div><strong>{money(v.total)}</strong>{v.status==="published"&&<Link className="subtle-link" href={"/offers/"+offer.id+"/print/"+v.id}>Zobrazit / PDF</Link>}</div>)}</div>
     </section>
   </main>;
 }
