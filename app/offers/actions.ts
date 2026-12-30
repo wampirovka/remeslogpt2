@@ -174,3 +174,86 @@ export async function deleteOfferItem(formData: FormData) {
   revalidatePath("/offers/" + offerId);
   redirect("/offers/" + offerId + "?item=removed");
 }
+
+
+export async function createOfferRevision(formData: FormData) {
+  const context = await requirePermission("offers.manage");
+  const offerId = String(formData.get("offer_id") ?? "");
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(offerId)) throw new Error("Neplatná nabídka.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    // Serialize revision creation with publication and other revision requests.
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM offers
+      WHERE company_id = ${context.membership.company_id}::uuid AND id = ${offerId}::uuid
+      FOR UPDATE
+    `;
+    if (!locked.length) throw new Error("Nabídka nebyla nalezena.");
+
+    const offer = await tx.offer.findFirst({
+      where: { id: offerId, company_id: context.membership.company_id },
+      include: {
+        versions: {
+          orderBy: { version_number: "desc" },
+          include: { items: { orderBy: { sort_order: "asc" } } },
+        },
+      },
+    });
+    if (!offer) throw new Error("Nabídka nebyla nalezena.");
+    if (offer.versions.some((version) => version.status === "draft")) {
+      throw new Error("Nabídka už má rozpracovanou verzi. Nejprve ji dokončete nebo publikujte.");
+    }
+    const source = offer.versions.find((version) => version.status === "published");
+    if (!source) throw new Error("Nejprve publikujte první verzi nabídky.");
+
+    const nextVersion = Math.max(...offer.versions.map((version) => version.version_number)) + 1;
+    const revision = await tx.offerVersion.create({
+      data: {
+        company_id: context.membership.company_id,
+        offer_id: offer.id,
+        version_number: nextVersion,
+        title: source.title,
+        scope_description: source.scope_description,
+        issued_on: new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Prague" }) + "T00:00:00.000Z"),
+        valid_until: source.valid_until,
+        currency: source.currency,
+        subtotal: source.subtotal,
+        discount_total: source.discount_total,
+        total: source.total,
+        payment_terms: source.payment_terms,
+        delivery_terms: source.delivery_terms,
+        note: source.note,
+        customer_snapshot: source.customer_snapshot,
+        company_snapshot: source.company_snapshot,
+        created_by: context.membership.id,
+      },
+    });
+    if (source.items.length) {
+      await tx.offerItem.createMany({
+        data: source.items.map((item) => ({
+          company_id: context.membership.company_id,
+          version_id: revision.id,
+          sort_order: item.sort_order,
+          description: item.description,
+          quantity: item.quantity,
+          unit: item.unit,
+          unit_price: item.unit_price,
+          discount_percent: item.discount_percent,
+          line_total: item.line_total,
+        })),
+      });
+    }
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "offer.revision_created",
+      entity: "offer",
+      entityId: offer.id,
+      data: { sourceVersionId: source.id, versionId: revision.id, versionNumber: nextVersion },
+    });
+  });
+  revalidatePath("/offers");
+  revalidatePath("/offers/" + offerId);
+  redirect("/offers/" + offerId + "?version=created");
+}
