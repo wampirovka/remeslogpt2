@@ -13,11 +13,11 @@ function fixedToScaled(value: string, scale: number, maxWholeDigits = 11): bigin
   const pattern = new RegExp(`^\\d{1,${maxWholeDigits}}(?:\\.\\d{1,${scale}})?$`);
   if (!pattern.test(value)) throw new Error("Číselná hodnota má neplatný formát nebo příliš mnoho desetinných míst.");
   const [whole, fraction = ""] = value.split(".");
-  return BigInt(whole) * (10n ** BigInt(scale)) + BigInt(fraction.padEnd(scale, "0"));
+  return BigInt(whole) * (BigInt(10) ** BigInt(scale)) + BigInt(fraction.padEnd(scale, "0"));
 }
 
 function scaledToString(value: bigint, scale: number): string {
-  const base = 10n ** BigInt(scale);
+  const base = BigInt(10) ** BigInt(scale);
   return `${value / base}.${String(value % base).padStart(scale, "0")}`;
 }
 
@@ -52,9 +52,9 @@ export async function createPurchaseDocument(formData: FormData) {
     const unit = units[index].trim();
     const totalScaled = fixedToScaled(totals[index], 2, 12);
     if (!name || name.length > 200 || unit.length > 20) throw new Error("Každá položka musí mít název (max. 200 znaků); jednotka může mít nejvýše 20 znaků.");
-    if (quantityScaled <= 0n) throw new Error("Množství položky musí být větší než nula.");
-    const unitPriceScaled = (totalScaled * 100000n + quantityScaled / 2n) / quantityScaled;
-    if (unitPriceScaled > 99999999999999n) throw new Error("Jednotková cena položky je příliš vysoká.");
+    if (quantityScaled <= BigInt(0)) throw new Error("Množství položky musí být větší než nula.");
+    const unitPriceScaled = (totalScaled * 10000BigInt(0) + quantityScaled / BigInt(2)) / quantityScaled;
+    if (unitPriceScaled > BigInt("99999999999999")) throw new Error("Jednotková cena položky je příliš vysoká.");
     return {
       id: randomUUID(),
       name,
@@ -65,8 +65,8 @@ export async function createPurchaseDocument(formData: FormData) {
       totalScaled,
     };
   });
-  const documentTotal = items.reduce((sum, item) => sum + item.totalScaled, 0n);
-  if (documentTotal > 99999999999999n) throw new Error("Celková částka dokladu je příliš vysoká.");
+  const documentTotal = items.reduce((sum, item) => sum + item.totalScaled, BigInt(0));
+  if (documentTotal > BigInt("99999999999999")) throw new Error("Celková částka dokladu je příliš vysoká.");
 
   const documentId = randomUUID();
   await withContext(context.user.id, context.membership.company_id, async (tx) => {
@@ -127,7 +127,7 @@ export async function allocatePurchaseItemToJob(formData: FormData) {
 
   const quantityScaled = fixedToScaled(quantityValue, 3);
   const amountScaled = fixedToScaled(amountValue, 2, 12);
-  if (quantityScaled <= 0n || amountScaled < 0n) throw new Error("Množství musí být větší než nula a částka nesmí být záporná.");
+  if (quantityScaled <= BigInt(0) || amountScaled < BigInt(0)) throw new Error("Množství musí být větší než nula a částka nesmí být záporná.");
 
   const canViewAllJobs = context.permissions.has("*") || context.permissions.has("jobs.view_all");
   const documentId = await withContext(context.user.id, context.membership.company_id, async (tx) => {
