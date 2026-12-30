@@ -414,6 +414,7 @@ model DiaryEntry {
   occurred_at         DateTime             @db.Timestamptz(3)
   received_at         DateTime             @default(now()) @db.Timestamptz(3)
   voided_at           DateTime?            @db.Timestamptz(3)
+  customer_visible    Boolean              @default(false)
   job                 Job                  @relation(fields: [company_id, job_id], references: [company_id, id])
   author              Membership           @relation(fields: [company_id, author_id], references: [company_id, id])
   diaryEntryRevisions DiaryEntryRevision[]
