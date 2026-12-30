@@ -40,6 +40,7 @@ export default async function JobDetailPage({
   const canReviewWorkLogs = context.permissions.has("*") || context.permissions.has("jobs.worklog.review");
   const canViewPurchaseCosts = context.permissions.has("*") || context.permissions.has("purchases.view");
   const canViewStock = context.permissions.has("*") || context.permissions.has("stock.view");
+  const canViewInternalCosts = context.permissions.has("*");
   const canConsumeStock = context.permissions.has("*") || context.permissions.has("stock.consume");
   const canReturnStock = context.permissions.has("*") || context.permissions.has("stock.return");
   const [job, activeMembers, materialAllocations, stockLocation, stockMaterials, stockEntries] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
@@ -227,7 +228,7 @@ export default async function JobDetailPage({
           {stockEntries.map((entry) => (
             <div className="purchase-allocation-row" key={entry.id}>
               <span>{STOCK_MOVEMENT_LABELS[entry.movement.movement_type] ?? entry.movement.movement_type} · {entry.material.name}<small>{entry.movement.author.user.name} · {new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague" }).format(entry.movement.created_at)}</small></span>
-              <strong>{entry.direction === "in" ? "+" : "−"}{Number(entry.quantity).toLocaleString("cs-CZ", { maximumFractionDigits: 3 })} {entry.unit_snapshot || entry.material.unit || "ks"}</strong>
+              <strong>{entry.direction === "in" ? "+" : "−"}{Number(entry.quantity).toLocaleString("cs-CZ", { maximumFractionDigits: 3 })} {entry.unit_snapshot || entry.material.unit || "ks"}{canViewInternalCosts && <small>{entry.cost_total_czk === null ? " · ocenění neúplné" : " · " + Number(entry.cost_total_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Kč"}</small>}</strong>
             </div>
           ))}
         </div>}
