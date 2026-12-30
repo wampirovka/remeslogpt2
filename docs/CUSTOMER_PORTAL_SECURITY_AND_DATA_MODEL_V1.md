@@ -118,7 +118,8 @@ Původní tříargumentová funkce rozhodnutí je aplikační roli odebrána; po
 Implementováno:
 - Na kartě zákazníka lze vytvořit jednorázovou pozvánku pro konkrétní e-mail. Token má 32 náhodných bajtů, do databáze se ukládá pouze SHA-256 hash a platnost je 24 hodin.
 - Vydání i odvolání pozvánky kontroluje aktivní firemní Membership a oprávnění `customers.portal.manage` (OWNER/ADMIN mají standardní wildcard).
-- Pozvánku lze před použitím odvolat. Vydání, odvolání i uplatnění se zapisuje do append-only audit logu.
+- Na kartě zákazníka lze aktivní identitu deaktivovat a znovu aktivovat. Deaktivace okamžitě odebere portálový přístup a automaticky odvolá nepoužité pozvánky pro daný e-mail.
+- Pozvánku lze před použitím odvolat. Vydání, odvolání, uplatnění i změna stavu identity se zapisuje do append-only audit logu.
 - GET stránka pozvánky token nespotřebuje. Uplatnění je explicitní POST, který v databázové funkci zamkne token, ověří expiraci, odvolání, jednorázové použití, přihlášení a přesnou shodu ověřeného e-mailu.
 - Uplatnění vytvoří/aktivuje CustomerPortalIdentity. Deaktivovanou identitu nelze pozvánkou znovu aktivovat.
 - `portal_customer_overview()` vrací pouze zákazníky aktivních identit, jejich nearchivované zakázky a publikované nabídky. Stránka `/portal` zobrazuje přehled „Moje zakázky“.
