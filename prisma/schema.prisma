@@ -378,9 +378,12 @@ model DiaryEntryRevision {
 model PurchaseDocument {
   id              String           @id @db.Uuid
   company_id      String           @db.Uuid
-  supplier_name   String?
-  issued_on       DateTime?        @db.Date
-  total           Decimal          @db.Decimal(14, 2)
+  supplier_name            String?
+  supplier_document_number String?          @db.VarChar(100)
+  issued_on                DateTime?        @db.Date
+  currency                 String           @default("CZK") @db.Char(3)
+  note                     String?          @db.VarChar(2000)
+  total                    Decimal          @db.Decimal(14, 2)
   status          PurchaseStatus   @default(recorded)
   created_by      String           @db.Uuid
   created_at      DateTime         @default(now()) @db.Timestamptz(3)

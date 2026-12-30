@@ -35,7 +35,8 @@ export default async function JobDetailPage({
   const canEditDiary = context.permissions.has("*") || context.permissions.has("jobs.diary.edit");
   const canCreateWorkLog = context.permissions.has("*") || context.permissions.has("jobs.worklog.create");
   const canReviewWorkLogs = context.permissions.has("*") || context.permissions.has("jobs.worklog.review");
-  const [job, activeMembers] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+  const canViewPurchaseCosts = context.permissions.has("*") || context.permissions.has("purchases.view");
+  const [job, activeMembers, materialAllocations] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
         id,
@@ -76,7 +77,12 @@ export default async function JobDetailPage({
           include: { user: true, role: true },
         })
       : [];
-    return [foundJob, members] as const;
+    const allocations = foundJob && canViewPurchaseCosts ? await tx.purchaseItemAllocation.findMany({
+      where: { company_id: context.membership.company_id, job_id: id },
+      include: { item: { include: { document: true } } },
+      orderBy: { id: "desc" },
+    }) : [];
+    return [foundJob, members, allocations] as const;
   });
   if (!job) notFound();
 
@@ -163,6 +169,21 @@ export default async function JobDetailPage({
       <DiaryPanel jobId={job.id} userId={context.user.id} companyId={context.membership.company_id} canCreate={canCreateDiary} canEdit={canEditDiary} />
 
       <WorkLogPanel jobId={job.id} workLogs={job.workLogs} canCreate={canCreateWorkLog} canReview={canReviewWorkLogs} />
+
+      {canViewPurchaseCosts && <section className="job-material-costs">
+        <div className="section-heading"><div><div className="eyebrow">MATERIÁL NA ZAKÁZCE</div><h2>Přiřazené nákupy</h2></div><Link href="/purchases">Otevřít nákupy</Link></div>
+        {materialAllocations.length === 0 ? <p>Zatím nejsou k zakázce přiřazené žádné nákupní položky.</p> : (
+          <div className="job-material-list">
+            {materialAllocations.map((allocation) => (
+              <div className="job-material-row" key={allocation.id}>
+                <span><strong>{allocation.item.name}</strong><small>{allocation.item.document.supplier_name || "Dodavatel neuveden"} · {allocation.item.document.issued_on?.toLocaleDateString("cs-CZ") ?? "bez data"}</small></span>
+                <span>{Number(allocation.quantity).toLocaleString("cs-CZ")} {allocation.item.unit || "ks"}</span>
+                <strong>{Number(allocation.amount).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {allocation.item.document.currency}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>}
 
       {canUpdate && (
         <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
