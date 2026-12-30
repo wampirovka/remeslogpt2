@@ -1,6 +1,6 @@
 # Zakázky – první funkční řez
 
-Stav: implementováno na větvi `architecture/database-v2`. Kód založení zakázky prošel Prisma validací, TypeScriptem a produkčním buildem v CI běhu `52650338879`. Samostatný SQL regresní test číselné řady a rozšířené permission invarianty jsou již součástí navazujícího CI.
+Stav: implementováno na větvi `architecture/database-v2`. Kód založení zakázky prošel Prisma validací, TypeScriptem a produkčním buildem v CI běhu `52650812756`. Samostatný SQL regresní test číselné řady a rozšířené permission invarianty jsou již součástí navazujícího CI.
 
 ## Co funguje
 
