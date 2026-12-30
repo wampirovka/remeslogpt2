@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { withContext } from "../../../lib/db";
 import { createDiaryEntry, reviseDiaryEntry } from "../diary-actions";
 
@@ -23,6 +24,11 @@ export default async function DiaryPanel({
         diaryEntryRevisions: {
           orderBy: { revision: "desc" },
           include: { editor: { include: { user: true } } },
+        },
+        fileAttachments: {
+          where: { file: { status: "ready" } },
+          orderBy: [{ sort_order: "asc" }, { created_at: "asc" }],
+          include: { file: true },
         },
       },
     }),
@@ -54,6 +60,30 @@ export default async function DiaryPanel({
                 <p><strong>{entry.occurred_at.toLocaleString("cs-CZ")}</strong> · {entry.author.user.name}</p>
                 <p style={{ whiteSpace: "pre-wrap" }}>{latest?.text ?? "Text zápisu není dostupný."}</p>
                 <small>Aktuální revize {latest?.revision ?? "?"}{latest ? " · upravil/a " + latest.editor.user.name + " · " + latest.edited_at.toLocaleString("cs-CZ") : ""}</small>
+                {entry.fileAttachments.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <strong>Přílohy</strong>
+                    <ul>
+                      {entry.fileAttachments.map((attachment) => (
+                        <li key={attachment.id}>
+                          <Link href={`/api/files/attachments/${attachment.id}`} target="_blank">{attachment.file.original_filename ?? "Soubor"}</Link>
+                          {" · "}{Number(attachment.file.size_bytes) < 1024 * 1024
+                            ? `${Math.ceil(Number(attachment.file.size_bytes) / 1024)} kB`
+                            : `${(Number(attachment.file.size_bytes) / (1024 * 1024)).toFixed(1)} MB`}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {canCreate && (
+                  <form action={`/api/jobs/${jobId}/diary/${entry.id}/attachments`} method="post" encType="multipart/form-data" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 10 }}>
+                    <label>
+                      Přidat fotografii nebo PDF
+                      <input name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required />
+                    </label>
+                    <button type="submit">Nahrát přílohu</button>
+                  </form>
+                )}
                 {canEdit && latest && (
                   <details style={{ marginTop: 10 }}>
                     <summary>Upravit zápis (vytvořit novou revizi)</summary>
