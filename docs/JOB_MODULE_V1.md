@@ -5,6 +5,8 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 ## Co funguje
 
 - Otevření formuláře nové zakázky z přehledu.
+- Přehled zakázek otevírá detail konkrétní zakázky.
+- Detail zobrazuje zákazníka, aktuální stav a historii změn stavů.
 - Výběr aktivního zákazníka z aktuální firmy.
 - Validace názvu a zákazníka na serveru.
 - Automatické číslo ve formátu `YYYY-NNN`.
@@ -14,12 +16,15 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 - Počáteční stav `inquiry` (Poptávka) a záznam v historii stavů.
 - Auditní událost `job.created` ve stejné transakci.
 - Server-side oprávnění `jobs.create` a tenant kontext přes ověřené členství.
+- Změna stavu přes `jobs.change_status`, s kontrolou přiřazení, verze a aktivního záznamu.
+- Každá změna stavu zapíše `JobStatusHistory` a auditní událost `job.status_changed` v jedné transakci.
 
 ## Soubory
 
 - `app/jobs/new/page.tsx` – formulář nové zakázky.
-- `app/jobs/actions.ts` – serverová akce a transakční vytvoření.
-- `app/page.tsx` – odkaz na vytvoření a potvrzení po založení.
+- `app/jobs/[id]/page.tsx` – tenantově omezený detail a historie stavů.
+- `app/jobs/actions.ts` – transakční vytvoření a změna stavu.
+- `app/page.tsx` – přehled, odkazy na detail a vytvoření.
 - `prisma/migrations/0007_permission_catalog/migration.sql` – katalog oprávnění.
 - `prisma/tests/job-numbering.sql` – regresní test číselné řady.
 
@@ -33,8 +38,8 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 
 ## Co zatím chybí
 
-- Detail zakázky a editace údajů.
-- Změny stavu přes řízenou akci s historií.
+- Editace základních údajů zakázky a řízené opravy snapshotů.
+- Striktní pravidla povolených přechodů stavů; první verze zatím umožňuje vybrat libovolný známý stav a vždy zachová historii.
 - Přiřazování pracovníků.
 - Termíny, úkoly a plánování.
 - Výběr realizační adresy a snapshot místa realizace.
