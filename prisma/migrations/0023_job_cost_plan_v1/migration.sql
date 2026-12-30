@@ -96,13 +96,14 @@ CREATE FUNCTION guard_job_cost_plan_item_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE target_version uuid;
 DECLARE target_company uuid;
+DECLARE target_status "JobCostPlanStatus";
 BEGIN
   target_version := CASE WHEN TG_OP = 'DELETE' THEN OLD.version_id ELSE NEW.version_id END;
   target_company := CASE WHEN TG_OP = 'DELETE' THEN OLD.company_id ELSE NEW.company_id END;
-  IF EXISTS (
-    SELECT 1 FROM job_cost_plan_versions v
-    WHERE v.company_id = target_company AND v.id = target_version AND v.status = 'published'
-  ) THEN
+  SELECT status INTO target_status FROM job_cost_plan_versions
+  WHERE company_id = target_company AND id = target_version
+  FOR UPDATE;
+  IF target_status = 'published' THEN
     RAISE EXCEPTION 'Items in a published job cost plan version are immutable.' USING ERRCODE = '55000';
   END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
