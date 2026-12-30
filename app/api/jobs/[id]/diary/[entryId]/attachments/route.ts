@@ -42,6 +42,9 @@ export async function POST(
   const { id: jobId, entryId } = await params;
   if (!UUID.test(jobId) || !UUID.test(entryId)) return new NextResponse("Neplatný identifikátor.", { status: 400 });
 
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_BYTES + 256 * 1024) return new NextResponse("Soubor překračuje limit 20 MiB.", { status: 413 });
+
   let form: FormData;
   try {
     form = await request.formData();
@@ -56,7 +59,7 @@ export async function POST(
   const filename = safeFilename(candidate.name);
   const bytes = new Uint8Array(await candidate.arrayBuffer());
   const mime = detectMime(bytes);
-  if (!mime || mime !== candidate.type || !extensionMatches(filename, mime)) {
+  if (!mime || (candidate.type && mime !== candidate.type) || !extensionMatches(filename, mime)) {
     return new NextResponse("Povolené jsou pouze platné soubory JPG, PNG, WebP a PDF.", { status: 415 });
   }
 
