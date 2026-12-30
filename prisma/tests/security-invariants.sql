@@ -66,7 +66,7 @@ BEGIN
   END IF;
 END $$;
 
-SELECT set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true);
+SELECT set_config('app.company_id', '00000000-0000-0000-0000-000000000010', true);
 DO $$
 DECLARE visible_jobs integer;
 BEGIN
