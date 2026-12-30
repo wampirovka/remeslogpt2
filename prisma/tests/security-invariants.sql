@@ -64,7 +64,7 @@ VALUES (
   'test',
   '00000000-0000-0000-0000-000000000003'
 );
-DO $
+DO $audit$
 BEGIN
   BEGIN
     UPDATE audit_logs SET action = 'test.tampered'
@@ -106,5 +106,5 @@ BEGIN
   IF visible_jobs <> 0 THEN
     RAISE EXCEPTION 'Cross-tenant job leak: expected 0 jobs in company 10, got %', visible_jobs;
   END IF;
-END $$;
+END $audit$;
 ROLLBACK;
