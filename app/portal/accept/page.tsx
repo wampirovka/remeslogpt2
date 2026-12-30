@@ -4,6 +4,7 @@ import { auth } from "../../../lib/auth";
 import { redeemCustomerPortalInvite } from "./actions";
 
 export const dynamic = "force-dynamic";
+export const metadata = { referrer: "no-referrer" };
 
 export default async function AcceptPortalInvitePage({searchParams}:{searchParams:Promise<{token?:string}>}) {
   const {token=""} = await searchParams;
