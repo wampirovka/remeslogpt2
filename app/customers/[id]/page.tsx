@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withContext } from "../../../lib/db";
 import { requirePermission } from "../../../lib/session";
-import { archiveCustomer, updateCustomer } from "../actions";
+import { addCustomerAddress, addCustomerContact, archiveCustomer, updateCustomer } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export default async function CustomerDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; contactAdded?: string; addressAdded?: string }>;
 }) {
   const context = await requirePermission("customers.view");
   const { id } = await params;
@@ -20,7 +20,7 @@ export default async function CustomerDetailPage({
   const customer = await withContext(context.user.id, context.membership.company_id, (tx) =>
     tx.customer.findFirst({
       where: { id, company_id: context.membership.company_id, archived_at: null },
-      include: { _count: { select: { jobs: true } } },
+      include: {\n        _count: { select: { jobs: true } },\n        customerContacts: { orderBy: { name: "asc" } },\n        customerAddresses: { orderBy: [{ type: "asc" }, { city: "asc" }] },\n      },
     }),
   );
   if (!customer) notFound();
@@ -34,6 +34,8 @@ export default async function CustomerDetailPage({
       <p><Link href="/customers">← Zpět na zákazníky</Link></p>
       <h1>{customer.name}</h1>
       {paramsQuery.saved === "1" && <p role="status">Změny byly uloženy.</p>}
+      {paramsQuery.contactAdded === "1" && <p role="status">Kontaktní osoba byla přidána.</p>}
+      {paramsQuery.addressAdded === "1" && <p role="status">Adresa byla přidána.</p>}
       <p>{customer._count.jobs} zakázek</p>
 
       {canUpdate ? (
@@ -67,6 +69,74 @@ export default async function CustomerDetailPage({
       ) : (
         <p>Nemáte oprávnění upravovat údaje zákazníka.</p>
       )}
+
+      <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginTop: 24 }}>
+        <h2>Kontaktní osoby</h2>
+        {customer.customerContacts.length === 0 ? <p>Zatím bez kontaktních osob.</p> : (
+          <ul>
+            {customer.customerContacts.map((contact) => (
+              <li key={contact.id}>
+                <strong>{contact.name}</strong>
+                {contact.phone && <> · {contact.phone}</>}
+                {contact.email && <> · <a href={"mailto:" + contact.email}>{contact.email}</a></>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canUpdate && <form action={addCustomerContact} style={{ display: "grid", gap: 10, maxWidth: 520, marginTop: 16 }}>
+          <h3>Přidat kontaktní osobu</h3>
+          <input type="hidden" name="customer_id" value={customer.id} />
+          <label>Jméno
+            <input name="name" required maxLength={200} style={{ display: "block", width: "100%", padding: 10 }} />
+          </label>
+          <label>Telefon
+            <input name="phone" maxLength={50} type="tel" style={{ display: "block", width: "100%", padding: 10 }} />
+          </label>
+          <label>E-mail
+            <input name="email" maxLength={254} type="email" style={{ display: "block", width: "100%", padding: 10 }} />
+          </label>
+          <button type="submit" style={{ padding: 10 }}>Přidat kontakt</button>
+        </form>}
+      </section>
+
+      <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginTop: 24 }}>
+        <h2>Adresy</h2>
+        {customer.customerAddresses.length === 0 ? <p>Zatím bez adres.</p> : (
+          <ul>
+            {customer.customerAddresses.map((address) => (
+              <li key={address.id}>
+                <strong>{{ billing: "Fakturační", site: "Realizační", contact: "Kontaktní", other: "Jiná" }[address.type] ?? address.type}</strong>
+                {" · "}{address.street}, {address.zip} {address.city}, {address.country}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canUpdate && <form action={addCustomerAddress} style={{ display: "grid", gap: 10, maxWidth: 520, marginTop: 16 }}>
+          <h3>Přidat adresu</h3>
+          <input type="hidden" name="customer_id" value={customer.id} />
+          <label>Typ adresy
+            <select name="type" defaultValue="billing" style={{ display: "block", width: "100%", padding: 10 }}>
+              <option value="billing">Fakturační</option>
+              <option value="site">Realizační</option>
+              <option value="contact">Kontaktní</option>
+              <option value="other">Jiná</option>
+            </select>
+          </label>
+          <label>Ulice a číslo
+            <input name="street" required maxLength={200} style={{ display: "block", width: "100%", padding: 10 }} />
+          </label>
+          <label>Město
+            <input name="city" required maxLength={100} style={{ display: "block", width: "100%", padding: 10 }} />
+          </label>
+          <label>PSČ
+            <input name="zip" required maxLength={20} style={{ display: "block", width: "100%", padding: 10 }} />
+          </label>
+          <label>Země (ISO kód)
+            <input name="country" defaultValue="CZ" required minLength={2} maxLength={2} style={{ display: "block", width: "100%", padding: 10 }} />
+          </label>
+          <button type="submit" style={{ padding: 10 }}>Přidat adresu</button>
+        </form>}
+      </section>
 
       {canArchive && (
         <section style={{ marginTop: 24 }}>
