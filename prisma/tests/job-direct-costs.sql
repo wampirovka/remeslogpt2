@@ -10,6 +10,28 @@ BEGIN
   INSERT INTO job_direct_costs(id,company_id,job_id,category,description,occurred_on,amount_czk,created_by)
   VALUES(cost_id,company,job,'subcontract','Elektroinstalační práce','2027-01-05',12500,owner_membership);
 
+  INSERT INTO purchase_documents(id,company_id,supplier_name,issued_on,total,created_by,currency)
+  VALUES('00000000-0000-0000-0000-000000000981',company,'Test dodavatel','2027-01-05',5000,owner_membership,'CZK');
+  INSERT INTO purchase_items(id,company_id,document_id,name,quantity,total)
+  VALUES('00000000-0000-0000-0000-000000000982',company,'00000000-0000-0000-0000-000000000981','Doprava materiálu',1,5000);
+  INSERT INTO purchase_item_allocations(id,company_id,item_id,job_id,quantity,amount)
+  VALUES('00000000-0000-0000-0000-000000000983',company,'00000000-0000-0000-0000-000000000982',job,1,5000);
+  INSERT INTO job_direct_costs(id,company_id,job_id,category,description,occurred_on,amount_czk,
+    supplier_name,source_type,source_allocation_id,created_by)
+  VALUES('00000000-0000-0000-0000-000000000984',company,job,'transport','Doprava materiálu',
+    '2027-01-05',5000,'Test dodavatel','purchase_allocation',
+    '00000000-0000-0000-0000-000000000983',owner_membership);
+
+  BEGIN
+    INSERT INTO job_direct_costs(id,company_id,job_id,category,description,occurred_on,amount_czk,
+      source_type,source_allocation_id,created_by)
+    VALUES('00000000-0000-0000-0000-000000000985',company,job,'transport','Duplicitní doprava',
+      '2027-01-05',5000,'purchase_allocation',
+      '00000000-0000-0000-0000-000000000983',owner_membership);
+    RAISE EXCEPTION 'Purchase allocation unexpectedly imported twice';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+
   BEGIN
     UPDATE job_direct_costs SET amount_czk=1 WHERE company_id=company AND id=cost_id;
     RAISE EXCEPTION 'Direct cost details unexpectedly changed';
