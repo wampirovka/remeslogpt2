@@ -134,6 +134,7 @@ model Membership {
   diaryEntryRevisions DiaryEntryRevision[]
   purchaseDocuments   PurchaseDocument[]
   files               File[]
+  fileAttachmentsCreated FileAttachment[] @relation("FileAttachmentCreator")
   billingExports      BillingExport[]
   syncOperations      SyncOperation[]
 
@@ -372,20 +373,27 @@ model PurchaseItemAllocation {
 }
 
 model File {
-  id              String           @id @db.Uuid
-  company_id      String           @db.Uuid
-  storage_key     String           @unique
-  mime_type       String
-  size_bytes      BigInt
-  sha256          String           @db.Char(64)
-  taken_at        DateTime?        @db.Timestamptz(3)
-  taken_at_source TakenAtSource    @default(unknown)
-  uploaded_at     DateTime?        @db.Timestamptz(3)
-  uploaded_by     String           @db.Uuid
-  uploader        Membership       @relation(fields: [company_id, uploaded_by], references: [company_id, id])
-  fileAttachments FileAttachment[]
+  id               String           @id @db.Uuid
+  company_id       String           @db.Uuid
+  storage_key      String           @unique
+  storage_provider String           @default("legacy") @db.VarChar(32)
+  original_filename String?         @db.VarChar(255)
+  mime_type        String
+  size_bytes       BigInt
+  sha256           String           @db.Char(64)
+  status           String           @default("ready") @db.VarChar(16)
+  taken_at         DateTime?        @db.Timestamptz(3)
+  taken_at_source  TakenAtSource    @default(unknown)
+  uploaded_at      DateTime?        @db.Timestamptz(3)
+  verified_at      DateTime?        @db.Timestamptz(3)
+  deleted_at       DateTime?        @db.Timestamptz(3)
+  created_at       DateTime         @default(now()) @db.Timestamptz(3)
+  uploaded_by      String           @db.Uuid
+  uploader         Membership       @relation(fields: [company_id, uploaded_by], references: [company_id, id])
+  fileAttachments  FileAttachment[]
 
   @@unique([company_id, id])
+  @@index([company_id, status, created_at])
   @@map("files")
 }
 
@@ -395,12 +403,19 @@ model FileAttachment {
   file_id              String            @db.Uuid
   diary_entry_id       String?           @db.Uuid
   purchase_document_id String?           @db.Uuid
+  created_by           String?           @db.Uuid
+  created_at           DateTime          @default(now()) @db.Timestamptz(3)
+  caption              String?           @db.VarChar(500)
+  sort_order           Int               @default(0)
+  customer_visible     Boolean           @default(false)
   file                 File              @relation(fields: [company_id, file_id], references: [company_id, id])
   diary_entry          DiaryEntry?       @relation(fields: [company_id, diary_entry_id], references: [company_id, id], onDelete: Restrict)
   purchase_document    PurchaseDocument? @relation(fields: [company_id, purchase_document_id], references: [company_id, id], onDelete: Restrict)
+  creator              Membership?       @relation("FileAttachmentCreator", fields: [company_id, created_by], references: [company_id, id])
 
-  @@index([company_id, diary_entry_id])
+  @@index([company_id, diary_entry_id, sort_order])
   @@index([company_id, purchase_document_id])
+  @@index([company_id, customer_visible])
   @@map("file_attachments")
 }
 
