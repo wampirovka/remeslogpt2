@@ -1,0 +1,51 @@
+# Stav implementace – 30. 12. 2026
+
+## Ověřený stav CI
+
+Poslední kompletní běh CI:
+https://github.com/wampirovka/remeslogpt2/actions/runs/52648624007
+
+Výsledek: SUCCESS.
+
+V čisté PostgreSQL 16 databázi automaticky prošlo:
+1. `npm ci`
+2. všech šest migrací od `0001_init` po `0006_protect_membership_and_permissions`,
+3. vývojový seed,
+4. bezpečnostní SQL invarianty,
+5. `prisma validate`,
+6. `tsc --noEmit`,
+7. produkční `next build`.
+
+To je první ověřený běh od databázové migrace až po produkční build. Předchozí neúspěšné běhy byly způsobeny chybným ukončením bloku v testovacím SQL; oprava je součástí aktuálního zeleného běhu.
+
+## Co je nyní implementováno
+
+- Multi-tenant základ s PostgreSQL RLS a transakčním kontextem uživatele a firmy.
+- Více firem na jednoho uživatele přes Membership.
+- Systémové role identifikované stabilním `system_key`.
+- OWNER a ADMIN mají wildcard oprávnění pouze uvnitř ověřeného aktivního členství.
+- Kritické operace jsou vyhrazeny OWNER; existuje samostatný `requireOwner()`.
+- Aplikační DB login nemůže měnit `roles.system_key`, `memberships` ani `role_permissions`.
+- Auditní log je append-only chráněný DB oprávněními a triggery.
+- Auditní helper zapisuje událost přes stejnou Prisma transakci jako doménovou změnu.
+- CI ověřuje migrace, seed, tenant/RLS a DB privilege invarianty, Prisma, TypeScript a produkční build.
+
+## Co aplikace zatím není
+
+Repozitář je stále technický základ, ne hotová provozní aplikace. Aktuální UI tvoří přihlášení, výběr firmy a jednoduchý seznam zakázek. Neexistují zatím kompletní obrazovky ani CRUD workflow pro zákazníky, zakázky, deník, pracovní výkazy, nákupy, fakturaci, zákaznický portál, offline synchronizaci ani platformní administraci.
+
+Zelený build potvrzuje technickou konzistenci aktuálního základu, nikoliv úplnost produktu nebo bezpečnostní audit celé budoucí aplikace.
+
+## Záměrně otevřená technická otázka
+
+Migrace 0006 odebrala webové DB roli přímý zápis do `memberships` a `role_permissions`. Je to správná ochrana proti eskalaci oprávnění, ale budoucí správa uživatelů, členství a rolí musí být implementována přes úzce vymezený důvěryhodný provisioning mechanismus. Nesmí se vrátit plošná práva INSERT/UPDATE.
+
+## Doporučený další postup
+
+1. Připravit automatické integrační testy autorizace: OWNER, ADMIN, MANAGER, EMPLOYEE, vlastní/legacy role, neaktivní členství a cross-tenant přístup.
+2. Dokončit centrální server-side autorizační konvence pro route handlers a server actions; nové endpointy bez guardu nepřidávat.
+3. Připravit bezpečný provisioning mechanismus pro členství a změny rolí včetně ochrany posledního OWNER.
+4. Teprve potom rozšiřovat zákazníky a zakázky do plnohodnotných CRUD workflow.
+5. Větší změny cílového databázového modelu (finance, fakturace, zákaznický portál, nabídky a skladové pohyby) provádět až po samostatném schválení návrhu.
+
+Veškerá práce zůstává na větvi `architecture/database-v2`. Větev `main` nebyla změněna.
