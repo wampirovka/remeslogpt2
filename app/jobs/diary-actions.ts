@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "../../lib/session";
 import { withContext } from "../../lib/db";
 import { recordAuditEvent } from "../../lib/audit";
+import { deleteLocalObject } from "../../lib/storage/local-filesystem";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -124,4 +125,64 @@ export async function reviseDiaryEntry(formData: FormData) {
 
   revalidatePath("/jobs/" + jobId);
   redirect("/jobs/" + jobId + "?diary=updated");
+}
+
+
+export async function removeDiaryAttachment(formData: FormData) {
+  const context = await requirePermission("jobs.diary.edit");
+  const attachmentId = String(formData.get("attachment_id") ?? "");
+  const jobId = String(formData.get("job_id") ?? "");
+  if (!UUID.test(attachmentId) || !UUID.test(jobId)) throw new Error("Neplatná příloha.");
+
+  const result = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const attachment = await tx.fileAttachment.findFirst({
+      where: {
+        id: attachmentId,
+        company_id: context.membership.company_id,
+        diary_entry: {
+          job_id: jobId,
+          voided_at: null,
+          job: {
+            archived_at: null,
+            ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+          },
+        },
+      },
+      include: { file: true },
+    });
+    if (!attachment) throw new Error("Příloha neexistuje nebo k ní nemáte přístup.");
+
+    await tx.fileAttachment.delete({
+      where: { id: attachmentId },
+    });
+    const remaining = await tx.fileAttachment.count({
+      where: { company_id: context.membership.company_id, file_id: attachment.file_id },
+    });
+
+    let storageKey: string | null = null;
+    if (remaining === 0 && attachment.file.status !== "deleted") {
+      await tx.file.update({
+        where: { company_id_id: { company_id: context.membership.company_id, id: attachment.file_id } },
+        data: { status: "deleted", deleted_at: new Date() },
+      });
+      storageKey = attachment.file.storage_key;
+    }
+
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.diary_file_detached",
+      entity: "file_attachment",
+      entityId: attachmentId,
+      data: { jobId, fileId: attachment.file_id, physicalFileDeleted: storageKey !== null },
+    });
+    return { storageKey };
+  });
+
+  if (result.storageKey) {
+    await deleteLocalObject(result.storageKey).catch(() => undefined);
+  }
+  revalidatePath("/jobs/" + jobId);
+  redirect("/jobs/" + jobId + "?diary=file-removed");
 }
