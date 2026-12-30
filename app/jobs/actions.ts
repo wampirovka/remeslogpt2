@@ -109,3 +109,67 @@ export async function createJob(formData: FormData) {
   revalidatePath("/");
   redirect("/?created=1&job=" + jobId);
 }
+
+const JOB_STATUSES = new Set([
+  "inquiry",
+  "planned",
+  "in_progress",
+  "done",
+  "ready_to_bill",
+  "closed",
+  "cancelled",
+]);
+
+export async function changeJobStatus(formData: FormData) {
+  const context = await requirePermission("jobs.change_status");
+  const id = String(formData.get("id") ?? "");
+  const version = Number(formData.get("version"));
+  const nextStatus = String(formData.get("status") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+      || !Number.isInteger(version) || version < 1 || !JOB_STATUSES.has(nextStatus)) {
+    throw new Error("Neplatný požadavek na změnu stavu zakázky.");
+  }
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const job = await tx.job.findFirst({
+      where: {
+        id,
+        company_id: context.membership.company_id,
+        ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+      },
+    });
+    if (!job) throw new Error("Zakázka neexistuje nebo k ní nemáte přístup.");
+    if (job.version !== version) throw new Error("Zakázka byla mezitím změněna. Obnovte stránku.");
+    if (job.status === nextStatus) throw new Error("Zakázka už je v tomto stavu.");
+
+    const updated = await tx.job.updateMany({
+      where: { id, company_id: context.membership.company_id, version },
+      data: { status: nextStatus as "inquiry" | "planned" | "in_progress" | "done" | "ready_to_bill" | "closed" | "cancelled", version: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new Error("Zakázka byla mezitím změněna. Obnovte stránku.");
+
+    await tx.jobStatusHistory.create({
+      data: {
+        company_id: context.membership.company_id,
+        job_id: id,
+        from_status: job.status,
+        to_status: nextStatus as "inquiry" | "planned" | "in_progress" | "done" | "ready_to_bill" | "closed" | "cancelled",
+        changed_by: context.membership.id,
+      },
+    });
+
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.status_changed",
+      entity: "job",
+      entityId: id,
+      data: { from: job.status, to: nextStatus, previousVersion: version },
+    });
+  });
+
+  revalidatePath("/");
+  revalidatePath("/jobs/" + id);
+  redirect("/jobs/" + id + "?status=updated");
+}
