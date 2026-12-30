@@ -90,7 +90,6 @@ model Company {
   auditLogs       AuditLog[]
   portalIdentities CustomerPortalIdentity[]
   portalTokens     CustomerPortalAccessToken[]
-  offerDecisions  OfferDecision[]
   materials        Material[]
   stockLocations   StockLocation[]
   stockMovements   StockMovement[]
@@ -242,6 +241,7 @@ model CustomerPortalIdentity {
   @@index([user_id, status])
   @@index([company_id, customer_id, status])
   @@map("customer_portal_identities")
+  offerDecisions OfferDecision[]
 }
 
 model CustomerPortalAccessToken {
