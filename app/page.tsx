@@ -5,8 +5,13 @@ import Logout from "./logout";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ created?: string; job?: string }>;
+}) {
   const { user, membership, permissions } = await requireMembership();
+  const params = await searchParams;
   const jobs = await withContext(user.id, membership.company_id, (tx) =>
     tx.job.findMany({
       where: {
@@ -24,8 +29,10 @@ export default async function Page() {
       <nav style={{ display: "flex", gap: 16, margin: "16px 0" }}>
         <Link href="/">Zakázky</Link>
         <Link href="/customers">Zákazníci</Link>
+        {(permissions.has("*") || permissions.has("jobs.create")) && <Link href="/jobs/new">Nová zakázka</Link>}
       </nav>
       <h1>Zakázky</h1>
+      {params.created === "1" && <p role="status">Zakázka byla založena.</p>}
       {jobs.length === 0 && <p>Nemáte žádné zakázky.</p>}
       {jobs.map((j) => (
         <article key={j.id} style={{ border: "1px solid #999", borderRadius: 10, padding: 12, marginBottom: 12 }}>
