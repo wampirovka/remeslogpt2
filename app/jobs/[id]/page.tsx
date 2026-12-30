@@ -88,9 +88,12 @@ export default async function JobDetailPage({
   const availableMembers = activeMembers.filter((member) => !assignedIds.has(member.id));
 
   return (
-    <main>
-      <p><Link href="/">← Zpět na zakázky</Link></p>
-      <h1>{job.job_number} · {job.title}</h1>
+    <main className="job-detail">
+      <p className="back-link"><Link href="/">← Přehled zakázek</Link></p>
+      <div className="job-detail-heading">
+        <div><div className="eyebrow">ZAKÁZKA {job.job_number}</div><h1>{job.title}</h1></div>
+        <span className={"status-pill status-" + job.status}>{STATUS_LABELS[job.status] ?? job.status}</span>
+      </div>
       {query.status === "updated" && <p role="status">Stav zakázky byl změněn.</p>}
       {query.updated === "1" && <p role="status">Zakázka byla upravena.</p>}
       {query.workers === "updated" && <p role="status">Přiřazení pracovníků bylo aktualizováno.</p>}
