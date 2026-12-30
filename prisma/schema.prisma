@@ -379,9 +379,9 @@ model LaborCostRate {
   membership    Membership? @relation(fields: [company_id, membership_id], references: [company_id, id], onDelete: Restrict)
   creator       Membership  @relation("LaborCostRateCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
 
-  @@unique([company_id, id])
+  @@unique([company_id, id], map: "labor_cost_rates_company_id_id_uq")
   @@index([company_id, effective_from])
-  @@index([company_id, membership_id, effective_from])
+  @@index([company_id, membership_id, effective_from], map: "labor_cost_rates_lookup_idx")
   @@map("labor_cost_rates")
 }
 
