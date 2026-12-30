@@ -3,7 +3,7 @@
 ## Ověřený stav CI
 
 Poslední kompletní běh ověřující zákazníky a zakázky:
-https://github.com/wampirovka/remeslogpt2/actions/runs/52650140913
+https://github.com/wampirovka/remeslogpt2/actions/runs/52650338879
 
 Výsledek: SUCCESS.
 
@@ -12,9 +12,10 @@ V čisté PostgreSQL 16 databázi automaticky prošlo:
 2. všech sedm migrací od `0001_init` po `0007_permission_catalog`,
 3. vývojový seed,
 4. bezpečnostní SQL invarianty,
-5. `prisma validate`,
-6. `tsc --noEmit`,
-7. produkční `next build`.
+5. regresní test číselné řady zakázek,
+6. `prisma validate`,
+7. `tsc --noEmit`,
+8. produkční `next build`.
 
 To je první ověřený běh od databázové migrace až po produkční build. Předchozí neúspěšné běhy byly způsobeny chybným ukončením bloku v testovacím SQL; oprava je součástí aktuálního zeleného běhu.
 
@@ -84,6 +85,6 @@ CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, Typ
 - Auditní událost `job.created` ve stejné transakci.
 - Permission codes pro zákazníky a zakázky jsou zavedeny migrací `0007_permission_catalog`.
 
-Kód zakládání zakázky prošel Prisma validací, TypeScriptem a produkčním buildem v běhu CI `52650140913`. Samostatný SQL regresní test číselné řady a poslední rozšíření bezpečnostních invariantů jsou přidané do CI a jejich běh se ověřuje.
+Kód zakládání zakázky i SQL regresní test číselné řady prošly v CI běhu `52650338879`, včetně migrací, bezpečnostních invariantů, Prisma validace, TypeScriptu a produkčního buildu.
 
 Podrobnosti: [JOB_MODULE_V1.md](./JOB_MODULE_V1.md).
