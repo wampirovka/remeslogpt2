@@ -3,7 +3,7 @@
 ## Rozsah
 - Katalog materiálu firmy s názvem a měrnou jednotkou.
 - Jeden výchozí sklad firmy; datový model podporuje více skladových lokací.
-- Příjem materiálu z konkrétní položky nákupního dokladu, včetně částečného příjmu.
+- Příjem materiálu z konkrétní položky nákupního dokladu, včetně částečného příjmu a kontroly shody měrných jednotek.
 - Výdej materiálu do spotřeby na zakázce a vratka nespotřebovaného množství.
 - Aktuální skladový stav je výhradně součet neměnných skladových pohybů, nikdy ručně upravované pole.
 - Nákup, přiřazení nákupní položky k zakázce a skutečná spotřeba jsou tři oddělené události.

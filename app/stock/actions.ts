@@ -77,6 +77,18 @@ export async function receivePurchaseItem(formData: FormData) {
       select: { id: true, unit: true },
     });
     if (!material) throw new Error("Materiál neexistuje nebo je neaktivní.");
+    const purchaseUnit = item.unit?.trim() || null;
+    const materialUnit = material.unit?.trim() || null;
+    if (purchaseUnit && materialUnit && purchaseUnit.toLocaleLowerCase("cs-CZ") !== materialUnit.toLocaleLowerCase("cs-CZ")) {
+      throw new Error(`Jednotka nákupní položky (${purchaseUnit}) neodpovídá jednotce materiálu (${materialUnit}).`);
+    }
+    const stockUnit = materialUnit ?? purchaseUnit;
+    if (!materialUnit && purchaseUnit) {
+      await tx.material.update({
+        where: { company_id_id: { company_id: context.membership.company_id, id: materialId } },
+        data: { unit: purchaseUnit },
+      });
+    }
     if (!item.material_id) {
       await tx.purchaseItem.update({ where: { company_id_id: { company_id: context.membership.company_id, id: itemId } }, data: { material_id: materialId } });
     }
@@ -101,7 +113,7 @@ export async function receivePurchaseItem(formData: FormData) {
           id: randomUUID(),
           material_id: materialId, location_id: locationId,
           purchase_item_id: itemId, direction: "in",
-          quantity: scaledToString(quantityScaled, 3), unit_snapshot: material.unit ?? item.unit,
+          quantity: scaledToString(quantityScaled, 3), unit_snapshot: stockUnit,
         }] },
       },
     });

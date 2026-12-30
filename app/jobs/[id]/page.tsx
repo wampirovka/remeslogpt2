@@ -9,6 +9,8 @@ import { recordJobStockMovement } from "../../stock/actions";
 
 export const dynamic = "force-dynamic";
 
+const STOCK_MOVEMENT_LABELS: Record<string, string> = { consumption: "Spotřeba", return: "Vratka" };
+
 const STATUS_LABELS: Record<string, string> = {
   inquiry: "Poptávka",
   planned: "Naplánováno",
@@ -24,7 +26,7 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ status?: string; updated?: string; workers?: string; diary?: string }>;
+  searchParams: Promise<{ status?: string; updated?: string; workers?: string; diary?: string; stock?: string }>;
 }) {
   const context = await requireMembership();
   const { id } = await params;
@@ -39,7 +41,8 @@ export default async function JobDetailPage({
   const canViewPurchaseCosts = context.permissions.has("*") || context.permissions.has("purchases.view");
   const canViewStock = context.permissions.has("*") || context.permissions.has("stock.view");
   const canConsumeStock = context.permissions.has("*") || context.permissions.has("stock.consume");
-  const [job, activeMembers, materialAllocations, stockLocation, stockMaterials] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+  const canReturnStock = context.permissions.has("*") || context.permissions.has("stock.return");
+  const [job, activeMembers, materialAllocations, stockLocation, stockMaterials, stockEntries] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
         id,
@@ -100,7 +103,13 @@ export default async function JobDetailPage({
       HAVING COALESCE(SUM(CASE WHEN sml.direction = 'in' THEN sml.quantity ELSE -sml.quantity END), 0) > 0
       ORDER BY m.name
     ` : [];
-    return [foundJob, members, allocations, location, materials] as const;
+    const entries = foundJob && canViewStock ? await tx.stockMovementLine.findMany({
+      where: { company_id: context.membership.company_id, job_id: id },
+      include: { material: true, movement: { include: { author: { include: { user: true } } } } },
+      orderBy: { movement: { created_at: "desc" } },
+      take: 100,
+    }) : [];
+    return [foundJob, members, allocations, location, materials, entries] as const;
   });
   if (!job) notFound();
 
@@ -135,6 +144,7 @@ export default async function JobDetailPage({
       {query.diary === "file-added" && <p role="status">Příloha byla bezpečně nahrána.</p>}
       {query.diary === "file-removed" && <p role="status">Příloha byla odstraněna.</p>}
       {query.diary === "file-updated" && <p role="status">Nastavení přílohy bylo uloženo.</p>}
+      {query.stock === "updated" && <p role="status">Skladový pohyb byl uložen.</p>}
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
         <h2>Základní údaje</h2>
         <p>Zákazník: {canViewCustomers ? <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link> : job.customer.name}</p>
@@ -205,13 +215,22 @@ export default async function JobDetailPage({
 
       {canViewStock && stockLocation && <section className="job-material-costs">
         <div className="section-heading"><div><div className="eyebrow">SKLADOVÁ EVIDENCE</div><h2>Spotřeba materiálu</h2></div><Link href="/stock">Otevřít sklad</Link></div>
-        {canConsumeStock && stockMaterials.length > 0 ? <form action={recordJobStockMovement} className="purchase-allocation-form">
+        {(canConsumeStock || canReturnStock) && stockMaterials.length > 0 ? <form action={recordJobStockMovement} className="purchase-allocation-form">
           <input type="hidden" name="job_id" value={job.id} />
           <label>Materiál<select name="material_id" required defaultValue=""><option value="" disabled>Vyberte materiál</option>{stockMaterials.map((material) => <option key={material.id} value={material.id}>{material.name} · skladem {Number(material.quantity).toLocaleString("cs-CZ")} {material.unit || "ks"}</option>)}</select></label>
-          <label>Typ pohybu<select name="movement_type" defaultValue="consumption"><option value="consumption">Spotřeba na zakázce</option><option value="return">Vrácení ze zakázky</option></select></label>
+          <label>Typ pohybu<select name="movement_type" defaultValue={canConsumeStock ? "consumption" : "return"}>{canConsumeStock && <option value="consumption">Spotřeba na zakázce</option>}{canReturnStock && <option value="return">Vrácení ze zakázky</option>}</select></label>
           <label>Množství<input name="quantity" type="number" min="0.001" step="0.001" required /></label>
           <button type="submit">Zapsat pohyb</button>
-        </form> : <p>{canConsumeStock ? "Na skladě zatím není žádný materiál k výdeji." : "Nemáte oprávnění zapisovat skladové pohyby."}</p>}
+        </form> : <p>{canConsumeStock || canReturnStock ? "Na skladě zatím není žádný materiál k výdeji." : "Nemáte oprávnění zapisovat skladové pohyby."}</p>}
+        {stockEntries.length > 0 && <div className="purchase-allocations">
+          <strong>Historie spotřeby a vratek</strong>
+          {stockEntries.map((entry) => (
+            <div className="purchase-allocation-row" key={entry.id}>
+              <span>{STOCK_MOVEMENT_LABELS[entry.movement.movement_type] ?? entry.movement.movement_type} · {entry.material.name}<small>{entry.movement.author.user.name} · {new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague" }).format(entry.movement.created_at)}</small></span>
+              <strong>{entry.direction === "in" ? "+" : "−"}{Number(entry.quantity).toLocaleString("cs-CZ", { maximumFractionDigits: 3 })} {entry.unit_snapshot || entry.material.unit || "ks"}</strong>
+            </div>
+          ))}
+        </div>}
       </section>}
       {canUpdate && (
         <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
