@@ -21,6 +21,10 @@ export default async function Page() {
   return (
     <main>
       <p>{membership.company.name} · {user.name} ({membership.role.name}) · <Link href="/companies">změnit firmu</Link></p>
+      <nav style={{ display: "flex", gap: 16, margin: "16px 0" }}>
+        <Link href="/">Zakázky</Link>
+        <Link href="/customers">Zákazníci</Link>
+      </nav>
       <h1>Zakázky</h1>
       {jobs.length === 0 && <p>Nemáte žádné zakázky.</p>}
       {jobs.map((j) => (
