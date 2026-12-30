@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { withContext } from "../../lib/db";
-import { requirePermission } from "../../lib/session";
-import { createJob } from "./actions";
+import { withContext } from "../../../lib/db";
+import { requirePermission } from "../../../lib/session";
+import { createJob } from "../actions";
 
 export const dynamic = "force-dynamic";
 
