@@ -30,3 +30,13 @@ První serverový upload cílí na jednotlivé přílohy zápisů stavebního de
 ## Provozní konfigurace
 
 Na serveru je nutné nastavit `FILE_STORAGE_ROOT` na absolutní cestu mimo veřejný webroot, například `/srv/remeslo/private-files`. Aplikační OS uživatel musí mít právo do této složky zapisovat. Složka musí být zahrnuta do záloh. Bez této konfigurace upload selže bezpečně.
+
+## 7. Náhledy a správa metadat příloh
+
+- Pro JPEG, PNG a WebP je k dispozici samostatná autorizovaná preview route. PDF se nikdy nevkládá jako inline náhled.
+- Náhled znovu ověřuje aktivní členství, tenant, přístup k zakázce, stav souboru a lokálního poskytovatele úložiště.
+- Náhled vrací pouze povolené rastrové MIME typy, `nosniff`, restriktivní CSP a soukromé cache hlavičky.
+- Odkaz na původní soubor zůstává samostatný a používá download route.
+- OWNER/ADMIN s oprávněním `jobs.diary.edit` mohou měnit popisek, pořadí a příznak viditelnosti pro zákazníka. Změny jsou auditované.
+- Příznak `customer_visible` je pouze připravený publikační přepínač. Zákaznický portál zatím není implementován a žádná veřejná cesta tyto soubory nezpřístupňuje.
+- Pořadí je číselné (`sort_order`); menší hodnota se zobrazuje dříve. Při shodě rozhoduje čas vytvoření.
