@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { withContext } from "../../../lib/db";
 import { requirePermission } from "../../../lib/session";
 import { addCustomerAddress, addCustomerContact, archiveCustomer, updateCustomer } from "../actions";
+import { PortalInviteForm } from "../portal-invite-form";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,8 @@ export default async function CustomerDetailPage({
         _count: { select: { jobs: true } },
         customerContacts: { orderBy: { name: "asc" } },
         customerAddresses: { orderBy: [{ type: "asc" }, { city: "asc" }] },
+        portalIdentities: { include: { user: { select: { name: true, email: true } } }, orderBy: { created_at: "desc" } },
+        portalTokens: { orderBy: { created_at: "desc" }, take: 10, select: { id: true, requested_email: true, created_at: true, expires_at: true, used_at: true, revoked_at: true } },
       },
     }),
   );
@@ -32,6 +35,7 @@ export default async function CustomerDetailPage({
   const paramsQuery = await searchParams;
   const canUpdate = context.permissions.has("*") || context.permissions.has("customers.update");
   const canArchive = context.permissions.has("*") || context.permissions.has("customers.archive");
+  const canManagePortal = context.permissions.has("*") || context.permissions.has("customers.portal.manage");
 
   return (
     <main className="customer-detail app-shell">
@@ -140,6 +144,34 @@ export default async function CustomerDetailPage({
           </label>
           <button type="submit" style={{ padding: 10 }}>Přidat adresu</button>
         </form>}
+      </section>
+
+      <section className="customer-section" style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginTop: 24 }}>
+        <h2>Zákaznický portál</h2>
+        <p className="muted">Přístup zákazníka k jeho nabídkám a zakázkám. Každý účet musí mít ověřený e-mail.</p>
+        {customer.portalIdentities.length === 0 ? <p>Zatím není připojen žádný zákaznický účet.</p> : (
+          <ul>
+            {customer.portalIdentities.map((identity) => (
+              <li key={identity.id}>
+                <strong>{identity.user.name || identity.user.email}</strong> · {identity.user.email} · {identity.status === "active" ? "Aktivní" : identity.status === "invited" ? "Čeká na aktivaci" : "Deaktivovaný"}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canManagePortal ? <div style={{ marginTop: 16 }}>
+          <h3>Vytvořit pozvánku</h3>
+          <PortalInviteForm customerId={customer.id} />
+        </div> : <p>Nemáte oprávnění spravovat přístup do portálu.</p>}
+        <h3>Poslední pozvánky</h3>
+        {customer.portalTokens.length === 0 ? <p>Zatím nebyly vytvořeny žádné pozvánky.</p> : (
+          <ul>
+            {customer.portalTokens.map((token) => (
+              <li key={token.id}>
+                {token.requested_email} · {token.used_at ? "Použita" : token.revoked_at ? "Odvolána" : token.expires_at < new Date() ? "Vypršela" : "Čeká na použití"} · platnost do {token.expires_at.toLocaleString("cs-CZ")}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {canArchive && (
