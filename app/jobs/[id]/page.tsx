@@ -184,11 +184,12 @@ export default async function JobDetailPage({
       version_id: string; version_number: number; status: string; title: string;
       item_id: string | null; category: string | null; description: string | null;
       quantity: string | null; unit: string | null; unit_cost_czk: string | null;
-      total_czk: string | null; published_at: Date | null; reason: string | null;
+      total_czk: string | null; version_total_czk: string | null; published_at: Date | null; reason: string | null;
     }>>`
       SELECT v.id::text AS version_id, v.version_number, v.status::text, v.title,
         i.id::text AS item_id, i.category, i.description, i.quantity::text, i.unit,
         i.unit_cost_czk::text, (i.quantity * i.unit_cost_czk)::numeric(14,2)::text AS total_czk,
+        SUM(i.quantity * i.unit_cost_czk) OVER (PARTITION BY v.id)::numeric(14,2)::text AS version_total_czk,
         v.published_at, v.reason
       FROM job_cost_plans p
       JOIN job_cost_plan_versions v ON v.company_id=p.company_id AND v.plan_id=p.id
@@ -197,6 +198,12 @@ export default async function JobDetailPage({
       ORDER BY v.version_number DESC, i.sort_order, i.created_at
     `;
   }) : [];
+  const costPlanGroups = costPlan.reduce<Array<{version_id:string;version_number:number;status:string;title:string;reason:string|null;published_at:Date|null;version_total_czk:string|null;items:typeof costPlan}>>((groups,row)=>{
+    let group=groups.find((item)=>item.version_id===row.version_id);
+    if(!group){group={version_id:row.version_id,version_number:row.version_number,status:row.status,title:row.title,reason:row.reason,published_at:row.published_at,version_total_czk:row.version_total_czk,items:[]};groups.push(group);}
+    if(row.item_id) group.items.push(row);
+    return groups;
+  },[]);
   const query = await searchParams;
   const canChangeStatus = context.permissions.has("*") || context.permissions.has("jobs.change_status");
   const canUpdate = context.permissions.has("*") || context.permissions.has("jobs.update");
@@ -234,12 +241,23 @@ export default async function JobDetailPage({
       {canViewCostPlan && <section className="purchase-section">
         <div className="section-heading"><div><div className="eyebrow">EKONOMIKA ZAKÁZKY</div><h2>Plánované náklady</h2></div></div>
         <p className="muted">Interní plán nákladů je oddělený od zákaznické nabídky, skutečné spotřeby a fakturace. Publikovaná verze se už neupravuje.</p>
-        {costPlan.length === 0 ? <p className="empty-state">Rozpočet zatím nebyl vytvořen.</p> : costPlan.map((version, index) => <div key={version.version_id} className="purchase-document-list">
+        {costPlanGroups.length === 0 ? <p className="empty-state">Rozpočet zatím nebyl vytvořen.</p> : costPlanGroups.map((version, index) => <div key={version.version_id} className="purchase-document-list">
           <h3>Verze {version.version_number} · {version.status === "published" ? "Publikovaná" : "Koncept"}</h3>
           {version.reason && <p className="muted">Důvod: {version.reason}</p>}
-          {version.item_id && <div className="purchase-document-row"><span><strong>{version.description}</strong><small>{version.category} · {version.quantity} {version.unit || ""} · {version.unit_cost_czk} Kč / jednotku</small></span><span className="purchase-document-total">{Number(version.total_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</span>
-            {canManageCostPlan && version.status === "draft" && <form action={deleteJobCostPlanItem}><input type="hidden" name="job_id" value={id}/><input type="hidden" name="item_id" value={version.item_id}/><button type="submit">Odebrat</button></form>}
-          </div>}
+          {version.items.length===0 ? <p className="muted">Koncept zatím neobsahuje položky.</p> : version.items.map((item)=><div key={item.item_id} className="purchase-document-row">
+            {canManageCostPlan && version.status==="draft" ? <form action={saveJobCostPlanItem} className="purchase-form-grid" style={{width:"100%"}}>
+              <input type="hidden" name="job_id" value={id}/><input type="hidden" name="item_id" value={item.item_id}/>
+              <label>Kategorie<select name="category" defaultValue={item.category ?? "other"}><option value="material">Materiál</option><option value="labor">Práce</option><option value="subcontract">Subdodávka</option><option value="transport">Doprava</option><option value="other">Ostatní</option></select></label>
+              <label>Popis<input name="description" required maxLength={500} defaultValue={item.description ?? ""}/></label>
+              <label>Množství<input name="quantity" required inputMode="decimal" defaultValue={item.quantity ?? "1"}/></label>
+              <label>Jednotka<input name="unit" maxLength={20} defaultValue={item.unit ?? ""}/></label>
+              <label>Náklad / jednotku (Kč)<input name="unit_cost_czk" required inputMode="decimal" defaultValue={item.unit_cost_czk ?? "0"}/></label>
+              <strong className="purchase-document-total">{Number(item.total_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong>
+              <button type="submit">Uložit změny</button>
+            </form> : <><span><strong>{item.description}</strong><small>{item.category} · {item.quantity} {item.unit || ""} · {item.unit_cost_czk} Kč / jednotku</small></span><span className="purchase-document-total">{Number(item.total_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</span></>}
+            {canManageCostPlan && version.status === "draft" && <form action={deleteJobCostPlanItem}><input type="hidden" name="job_id" value={id}/><input type="hidden" name="item_id" value={item.item_id}/><button type="submit">Odebrat</button></form>}
+          </div>)}
+          <p><strong>Celkem verze: {Number(version.version_total_czk ?? 0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong></p>
           {index === 0 && version.status === "draft" && canManageCostPlan && <form action={publishJobCostPlan} className="purchase-form-grid"><input type="hidden" name="job_id" value={id}/><label className="purchase-form-wide">Důvod publikace<input name="reason" required minLength={5} maxLength={900} placeholder="Např. schválený interní rozpočet" /></label><button type="submit">Publikovat a uzamknout verzi</button></form>}
         </div>)}
         {canManageCostPlan && <form action={saveJobCostPlanItem} className="purchase-form-grid"><input type="hidden" name="job_id" value={id}/><h3 className="purchase-form-wide">Přidat položku do konceptu</h3><label>Kategorie<select name="category"><option value="material">Materiál</option><option value="labor">Práce</option><option value="subcontract">Subdodávka</option><option value="transport">Doprava</option><option value="other">Ostatní</option></select></label><label>Popis<input name="description" required maxLength={500}/></label><label>Množství<input name="quantity" required inputMode="decimal" placeholder="1.000"/></label><label>Jednotka<input name="unit" maxLength={20}/></label><label>Plánovaný náklad / jednotku (CZK)<input name="unit_cost_czk" required inputMode="decimal" placeholder="0.00"/></label><button type="submit">Uložit položku rozpočtu</button></form>}
