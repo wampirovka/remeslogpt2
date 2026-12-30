@@ -295,7 +295,7 @@ export default async function JobDetailPage({
         {categoryComparison.length>0 && <div className="job-material-list">
           <h3>Rozpad posledního publikovaného plánu</h3>
           {categoryComparison.map((row)=><div className="job-material-row" key={row.category}>
-            <span><strong>{{material:"Materiál",labor:"Práce",subcontract:"Subdodávky",transport:"Doprava",other:"Ostatní"}[row.category] ?? row.category}</strong>
+            <span><strong>{({material:"Materiál",labor:"Práce",subcontract:"Subdodávky",transport:"Doprava",other:"Ostatní"} as Record<string,string>)[row.category] ?? row.category}</strong>
               <small>{row.actual_czk===null ? "Skutečnost zatím není vedena v odpovídajícím nákladovém zdroji." : "Skutečné náklady z oceněné spotřeby / schválených výkazů."}</small></span>
             <span>Plán: {Number(row.planned_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</span>
             <strong>{row.actual_czk===null ? "Skutečnost: —" : "Skutečnost: "+Number(row.actual_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" Kč"}</strong>
