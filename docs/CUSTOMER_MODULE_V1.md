@@ -1,6 +1,6 @@
 # Modul zákazníků – první funkční řez
 
-Stav: implementováno na větvi `architecture/database-v2`; automatické ověření TypeScriptu a produkčního buildu proběhlo úspěšně pro commit `08414f8787af393c4253a3ab11fc204e0a61ff64`. Následující drobné UI úpravy mají vlastní CI běh.
+Stav: první verze implementována na větvi `architecture/database-v2`. Základní zákaznické workflow má zelený CI. Kontakty a adresy jsou doplněny v navazujícím commitu a čekají na finální CI ověření.
 
 ## Co je součástí
 
@@ -9,10 +9,10 @@ Stav: implementováno na větvi `architecture/database-v2`; automatické ověře
 - Evidence jména/názvu, IČO a DIČ.
 - Detail zákazníka a úprava údajů.
 - Archivace zákazníka jako měkké smazání; záznam zůstává v databázi kvůli historii a vazbám na zakázky.
-- Počet navázaných zakázek v seznamu a detailu.
+- Počet navázaných zakázek v seznamu a detailu.\n- Více kontaktních osob s telefonem a e-mailem.\n- Více adres typu fakturační, realizační, kontaktní a jiná.\n- Přidávání kontaktů a adres s validací a auditními událostmi.
 - Server-side autorizace všech operací přes `requirePermission()`.
 - Tenant omezení všech databázových operací přes ověřené členství a `withContext()`.
-- Auditní události `customer.created`, `customer.updated` a `customer.archived` ve stejné transakci jako změna dat.
+- Auditní události `customer.created`, `customer.updated`, `customer.archived`, `customer.contact_created` a `customer.address_created` ve stejné transakci jako změna dat.
 - Optimistické zamykání přes sloupec `version`; souběžná změna nevede k tichému přepsání novějších údajů.
 
 ## Oprávnění
@@ -27,7 +27,7 @@ OWNER a ADMIN mají podle schválené koncepce plná běžná oprávnění v rá
 ## Soubory
 
 - `app/customers/page.tsx` – seznam a formulář založení.
-- `app/customers/actions.ts` – serverové akce create/update/archive.
+- `app/customers/actions.ts` – serverové akce create/update/archive a přidávání kontaktů/adres.
 - `app/customers/[id]/page.tsx` – detail a editace.
 - `app/page.tsx` – odkaz do evidence zákazníků.
 - `lib/audit.ts` – transakční audit helper.
