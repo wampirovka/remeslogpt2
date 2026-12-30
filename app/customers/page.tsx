@@ -22,13 +22,16 @@ export default async function CustomersPage({
   const canCreate = context.permissions.has("*") || context.permissions.has("customers.create");
 
   return (
-    <main>
-      <p><Link href="/">← Zpět na přehled</Link> · {context.membership.company.name}</p>
-      <h1>Zákazníci</h1>
+    <main className="customer-page app-shell">
+      <header className="app-header">
+        <div><div className="eyebrow">ADRESÁŘ FIRMY</div><h1>Zákazníci</h1><p className="muted">{context.membership.company.name}</p></div>
+        <Link className="subtle-link" href="/">← Zpět na přehled</Link>
+      </header>
+      <nav className="main-nav"><Link href="/">Přehled</Link><Link href="/customers" aria-current="page">Zákazníci</Link></nav>
       {params.created === "1" && <p role="status">Zákazník byl uložen.</p>}
       {params.archived === "1" && <p role="status">Zákazník byl archivován.</p>}
 
-      {canCreate && <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 24 }}>
+      {canCreate && <section className="customer-form-card" style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 24 }}>
         <h2>Nový zákazník</h2>
         <form action={createCustomer} style={{ display: "grid", gap: 10 }}>
           <label>
@@ -54,12 +57,12 @@ export default async function CustomersPage({
         </form>
       </section>}
 
-      <section>
-        <h2>Seznam zákazníků ({customers.length})</h2>
+      <section className="customer-list-section">
+        <div className="section-heading"><div><div className="eyebrow">KONTAKTY A FIRMY</div><h2>Seznam zákazníků ({customers.length})</h2></div></div>
         {customers.length === 0 ? (
           <p>Zatím tu nejsou žádní zákazníci.</p>
         ) : customers.map((customer) => (
-          <article key={customer.id} style={{ borderBottom: "1px solid #ddd", padding: "12px 0" }}>
+          <article className="customer-row" key={customer.id}>
             <strong><Link href={`/customers/${customer.id}`}>{customer.name}</Link></strong>
             <div>{customer.type === "company" ? "Firma" : "Fyzická osoba"}{customer.ico ? ` · IČO ${customer.ico}` : ""}</div>
             <small>{customer._count.jobs} zakázek</small>
