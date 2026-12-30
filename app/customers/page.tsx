@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; archived?: string }>;
 }) {
   const context = await requirePermission("customers.view");
   const customers = await withContext(context.user.id, context.membership.company_id, (tx) =>
@@ -25,6 +25,7 @@ export default async function CustomersPage({
       <p><Link href="/">← Zpět na přehled</Link> · {context.membership.company.name}</p>
       <h1>Zákazníci</h1>
       {params.created === "1" && <p role="status">Zákazník byl uložen.</p>}
+      {params.archived === "1" && <p role="status">Zákazník byl archivován.</p>}
 
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 24 }}>
         <h2>Nový zákazník</h2>
@@ -58,7 +59,7 @@ export default async function CustomersPage({
           <p>Zatím tu nejsou žádní zákazníci.</p>
         ) : customers.map((customer) => (
           <article key={customer.id} style={{ borderBottom: "1px solid #ddd", padding: "12px 0" }}>
-            <strong>{customer.name}</strong>
+            <strong><Link href={`/customers/${customer.id}`}>{customer.name}</Link></strong>
             <div>{customer.type === "company" ? "Firma" : "Fyzická osoba"}{customer.ico ? ` · IČO ${customer.ico}` : ""}</div>
             <small>{customer._count.jobs} zakázek</small>
           </article>
