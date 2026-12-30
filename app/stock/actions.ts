@@ -20,6 +20,17 @@ function scaledToString(value: bigint, scale: number) {
   const base = BigInt(10) ** BigInt(scale);
   return `${value / base}.${String(value % base).padStart(scale, "0")}`;
 }
+
+function optionalCzkCost(value: string): string | null {
+  const normalized = value.trim();
+  if (!normalized) return null;
+  if (!/^\\d{1,12}(?:\\.\\d{1,2})?$/.test(normalized)) {
+    throw new Error("Oceňovací hodnota musí být částka v CZK s nejvýše dvěma desetinnými místy.");
+  }
+  const scaled = fixedToScaled(normalized, 2);
+  if (scaled > BigInt("99999999999999")) throw new Error("Oceňovací hodnota je příliš vysoká.");
+  return scaledToString(scaled, 2);
+}
 async function ensureDefaultLocation(tx: Prisma.TransactionClient, companyId: string) {
   await tx.$executeRaw`
     INSERT INTO stock_locations (id, company_id, name, is_default)
@@ -57,6 +68,7 @@ export async function receivePurchaseItem(formData: FormData) {
   const itemId = String(formData.get("item_id") ?? "");
   const materialId = String(formData.get("material_id") ?? "");
   const quantityValue = String(formData.get("quantity") ?? "");
+  const costTotalCzk = optionalCzkCost(String(formData.get("cost_total_czk") ?? ""));
   if (!UUID.test(itemId) || !UUID.test(materialId)) throw new Error("Vyberte platnou položku nákupu a materiál.");
   const quantityScaled = fixedToScaled(quantityValue, 3);
   if (quantityScaled <= BigInt(0)) throw new Error("Množství musí být větší než nula.");
@@ -114,13 +126,14 @@ export async function receivePurchaseItem(formData: FormData) {
           material_id: materialId, location_id: locationId,
           purchase_item_id: itemId, direction: "in",
           quantity: scaledToString(quantityScaled, 3), unit_snapshot: stockUnit,
+          cost_total_czk: costTotalCzk,
         }] },
       },
     });
     await recordAuditEvent(tx, {
       companyId: context.membership.company_id, userId: context.user.id,
       action: "stock.purchase_received", entity: "stock_movement", entityId: movementId,
-      data: { itemId, materialId, quantity: scaledToString(quantityScaled, 3), documentId: item.document_id },
+      data: { itemId, materialId, quantity: scaledToString(quantityScaled, 3), documentId: item.document_id, costTotalCzk },
     });
     return item.document_id;
   });
