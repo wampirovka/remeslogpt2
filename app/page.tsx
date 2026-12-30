@@ -36,7 +36,7 @@ export default async function Page({
       {jobs.length === 0 && <p>Nemáte žádné zakázky.</p>}
       {jobs.map((j) => (
         <article key={j.id} style={{ border: "1px solid #999", borderRadius: 10, padding: 12, marginBottom: 12 }}>
-          <strong>{j.job_number} · {j.title}</strong>
+          <strong><Link href={"/jobs/" + j.id}>{j.job_number} · {j.title}</Link></strong>
           <div>{j.customer.name} · {j.status}</div>
         </article>
       ))}
