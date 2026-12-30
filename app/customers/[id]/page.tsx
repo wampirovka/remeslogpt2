@@ -34,16 +34,16 @@ export default async function CustomerDetailPage({
   const canArchive = context.permissions.has("*") || context.permissions.has("customers.archive");
 
   return (
-    <main>
-      <p><Link href="/customers">← Zpět na zákazníky</Link></p>
-      <h1>{customer.name}</h1>
+    <main className="customer-detail app-shell">
+      <p className="back-link"><Link href="/customers">← Zpět na zákazníky</Link></p>
+      <header className="customer-detail-heading"><div><div className="eyebrow">KARTA ZÁKAZNÍKA</div><h1>{customer.name}</h1><p className="muted">{customer.type === "company" ? "Firma" : "Fyzická osoba"}{customer.ico ? " · IČO " + customer.ico : ""}</p></div><span className="customer-count">{customer._count.jobs} zakázek</span></header>
       {paramsQuery.saved === "1" && <p role="status">Změny byly uloženy.</p>}
       {paramsQuery.contactAdded === "1" && <p role="status">Kontaktní osoba byla přidána.</p>}
       {paramsQuery.addressAdded === "1" && <p role="status">Adresa byla přidána.</p>}
       <p>{customer._count.jobs} zakázek</p>
 
       {canUpdate ? (
-        <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16 }}>
+        <section className="customer-section" style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16 }}>
           <h2>Údaje zákazníka</h2>
           <form action={updateCustomer} style={{ display: "grid", gap: 10 }}>
             <input type="hidden" name="id" value={customer.id} />
@@ -74,7 +74,7 @@ export default async function CustomerDetailPage({
         <p>Nemáte oprávnění upravovat údaje zákazníka.</p>
       )}
 
-      <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginTop: 24 }}>
+      <section className="customer-section" style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginTop: 24 }}>
         <h2>Kontaktní osoby</h2>
         {customer.customerContacts.length === 0 ? <p>Zatím bez kontaktních osob.</p> : (
           <ul>
@@ -143,7 +143,7 @@ export default async function CustomerDetailPage({
       </section>
 
       {canArchive && (
-        <section style={{ marginTop: 24 }}>
+        <section className="customer-section customer-danger" style={{ marginTop: 24 }}>
           <form action={archiveCustomer}>
             <input type="hidden" name="id" value={customer.id} />
             <input type="hidden" name="version" value={customer.version} />
