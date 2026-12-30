@@ -106,6 +106,14 @@ BEGIN
   IF target_status = 'published' THEN
     RAISE EXCEPTION 'Items in a published job cost plan version are immutable.' USING ERRCODE = '55000';
   END IF;
+  IF TG_OP = 'UPDATE' AND (OLD.company_id IS DISTINCT FROM NEW.company_id OR OLD.version_id IS DISTINCT FROM NEW.version_id) THEN
+    SELECT status INTO target_status FROM job_cost_plan_versions
+    WHERE company_id = OLD.company_id AND id = OLD.version_id
+    FOR UPDATE;
+    IF target_status = 'published' THEN
+      RAISE EXCEPTION 'Items cannot be moved out of a published job cost plan version.' USING ERRCODE = '55000';
+    END IF;
+  END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
