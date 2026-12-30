@@ -39,6 +39,13 @@ BEGIN
   VALUES('00000000-0000-0000-0000-000000000997',company,plan,2,owner_membership);
 
   BEGIN
+    INSERT INTO job_cost_plan_versions(id,company_id,plan_id,version_number,created_by)
+    VALUES('00000000-0000-0000-0000-000000000998',company,plan,3,owner_membership);
+    RAISE EXCEPTION 'Second draft version unexpectedly created';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+
+  BEGIN
     UPDATE job_cost_plan_items
     SET version_id='00000000-0000-0000-0000-000000000997'
     WHERE company_id=company AND id=item;
