@@ -101,7 +101,7 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'DELETE') THEN
     RAISE EXCEPTION 'Stock ledger must be append-only for the web role';
   END IF;
-END $;
+END $$;
 
 
 -- Trigger musí chránit audit i proti omylem udělenému právu DB ownera.
