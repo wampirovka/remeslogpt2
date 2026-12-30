@@ -14,7 +14,17 @@ export default function Login() {
     }).catch(() => null);
     if (res?.ok) {
       const requested = new URLSearchParams(window.location.search).get("callbackURL");
-      const destination = requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : "/companies";
+      let destination = "/companies";
+      if (requested) {
+        try {
+          const candidate = new URL(requested, window.location.origin);
+          if (candidate.origin === window.location.origin) {
+            destination = candidate.pathname + candidate.search + candidate.hash;
+          }
+        } catch {
+          destination = "/companies";
+        }
+      }
       window.location.href = destination;
     } else setError("Přihlášení se nepodařilo. Zkontrolujte e-mail a heslo.");
   }
