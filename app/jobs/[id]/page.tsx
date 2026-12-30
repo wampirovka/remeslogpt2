@@ -41,6 +41,7 @@ export default async function JobDetailPage({
   const canCreateWorkLog = context.permissions.has("*") || context.permissions.has("jobs.worklog.create");
   const canReviewWorkLogs = context.permissions.has("*") || context.permissions.has("jobs.worklog.review");
   const canViewPurchaseCosts = context.permissions.has("*") || context.permissions.has("purchases.view");
+  const canAllocatePurchases = context.permissions.has("*") || context.permissions.has("purchases.allocate");
   const canViewStock = context.permissions.has("*") || context.permissions.has("stock.view");
   const canViewInternalCosts = context.permissions.has("*");
   const canViewCostPlan = context.permissions.has("*") || context.permissions.has("jobs.cost_plan.view") || context.permissions.has("jobs.cost_plan.manage");
@@ -217,7 +218,7 @@ export default async function JobDetailPage({
     ORDER BY occurred_on DESC,created_at DESC
   `) : [];
 
-  const importablePurchaseAllocations = canManageCostPlan ? await withContext(context.user.id, context.membership.company_id, async (tx) => tx.$queryRaw<Array<{
+  const importablePurchaseAllocations = canManageCostPlan && canViewPurchaseCosts && canAllocatePurchases ? await withContext(context.user.id, context.membership.company_id, async (tx) => tx.$queryRaw<Array<{
     allocation_id:string;item_name:string;amount_czk:string;supplier_name:string|null;issued_on:Date|null;document_number:string|null;
   }>>`
     SELECT a.id::text AS allocation_id,pi.name AS item_name,a.amount::text AS amount_czk,
