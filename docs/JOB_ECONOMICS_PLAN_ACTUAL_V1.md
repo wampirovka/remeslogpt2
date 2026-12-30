@@ -1,0 +1,86 @@
+# Ekonomika zakázky V1 – plán, skutečnost a výnos
+
+## Cíl a hranice
+
+Ekonomika zakázky poskytuje majiteli a oprávněným vedoucím přehled, zda zakázka odpovídá původnímu rozpočtu a jaký je její skutečný interní výsledek. Nejde o účetnictví ani o automatické vystavování faktur.
+
+Zachovávají se tři nezávislé pohledy:
+1. **Plán** – schválený interní rozpočet zakázky a jeho verze.
+2. **Skutečnost** – skutečně spotřebovaný materiál, schválená práce a později další přímé náklady.
+3. **Výnos a peníze** – zákaznické nabídky/vystavené doklady a skutečné úhrady. Vystavená faktura není přijatá platba.
+
+Žádná interní kalkulace nesmí sama vytvořit skladový pohyb, fakturu, finanční pohyb ani daňový výdaj.
+
+## Doménové rozlišení
+
+### Plán nákladů
+
+Rozpočet obsahuje řádky s kategorií (materiál, práce, subdodávka, doprava, ostatní), popisem, množstvím, jednotkou, jednotkovým plánovaným nákladem a součtem. Částky se ukládají jako Decimal v CZK. Množství a jednotková cena jsou oddělené.
+
+Rozpočet má koncept a neměnné verze:
+- koncept lze upravovat;
+- publikovaná/schválená verze je neměnný snapshot;
+- změna rozpočtu vytvoří další verzi s autorem, časem a důvodem;
+- zakázka ukazuje původní schválený plán i poslední platný plán, aby se změny neztratily.
+
+Interní nákladový plán není automaticky zákaznická nabídka. Pozdější zákaznická nabídka může z rozpočtu převzít vybrané řádky, ale musí vzniknout vlastní cenový snapshot a schvalovací proces.
+
+### Skutečné náklady
+
+První zdroje skutečnosti zůstávají:
+- materiál: oceňované výdeje ze skladové knihy minus přesně propojené vratky;
+- práce: schválené pracovní výkazy s uloženým nákladovým snapshotem.
+
+Další přímé náklady se doplní později jako samostatný neměnný nákladový záznam s kategorií, datem, částkou, zdrojem/přílohou, autorem a případně vazbou na přijatý doklad nebo finanční pohyb. Jeden zdrojový náklad se nesmí započítat dvakrát. Přijatý doklad ani jeho alokace samy o sobě nejsou automaticky skutečně spotřebovaným nákladem zakázky.
+
+### Výnosy
+
+Výnosy se zobrazují samostatně podle stavu zdroje:
+- nabídnutá/schválená cena;
+- vystavené fakturační doklady;
+- skutečně přijaté platby přiřazené k dokladům.
+
+Dokud není fakturační doména implementována, nesmí se výnos odvozovat z pracovních výkazů, nákupů, skladových pohybů ani ručně zadané „zaplacené“ částky. UI musí výslovně ukázat, která čísla jsou zatím nedostupná.
+
+## Výpočty
+
+Pro zakázku:
+- plánovaný náklad = součet plánovaných nákladových řádků aktivní schválené verze;
+- skutečný materiálový náklad = oceněná spotřeba minus oceněné propojené vratky;
+- skutečný pracovní náklad = součet nákladových snapshotů schválených a nezrušených výkazů;
+- skutečný náklad celkem = součet dostupných skutečných kategorií;
+- odchylka nákladů = skutečný náklad minus plánovaný náklad.
+
+Pokud existují neoceněné skladové řádky, výkazy bez sazby, nepropojené historické vratky nebo jiné neúplné zdroje, součet musí být označen jako **neúplný**. Nesmí se prezentovat jako přesný zisk nebo marže.
+
+Marže a zisk se vypočítají až tehdy, když existuje důvěryhodný výnosový základ. Do té doby se zobrazuje pouze nákladová odchylka a případně schválená zákaznická cena odděleně.
+
+## Oprávnění a audit
+
+- Čtení interních nákladů a rozpočtů je samostatné oprávnění; zaměstnanci nevidí interní sazby, náklady, marže ani zisk.
+- Změna konceptu rozpočtu vyžaduje oprávnění k úpravě ekonomiky zakázky.
+- Publikace verze a změna schváleného plánu vyžaduje zvláštní oprávnění a důvod.
+- Každá změna rozpočtu se audituje v téže transakci.
+- Přístup se ověřuje serverově, včetně tenant scope a přístupu k zakázce.
+- Historické schválené verze ani skutečné nákladové snapshoty se nepřepisují.
+
+## Doporučené implementační pořadí
+
+1. Přidat oprávnění pro čtení a správu ekonomiky zakázky.
+2. Přidat modely JobCostPlan, JobCostPlanVersion, JobCostPlanItem a neměnné schválené verze.
+3. Implementovat koncept, editaci řádků, publikaci verze, historii a audit.
+4. Přidat přehled plán vs. skutečnost s explicitním indikátorem úplnosti.
+5. Teprve potom připojit zákaznické nabídky a fakturaci jako samostatné domény.
+6. Další přímé náklady a subdodávky připojit přes deduplikované zdrojové vazby.
+
+## Akceptační scénáře
+
+- Uživatel z jiné firmy nemůže plán číst ani měnit.
+- Zaměstnanec bez příslušného oprávnění nevidí částky ani přes přímý endpoint.
+- Koncept lze upravit, publikovanou verzi nelze přepsat.
+- Publikace nové verze zachová původní verzi, autora, čas a důvod.
+- Souběžné úpravy stejného konceptu se řeší kontrolou verze.
+- Audit a změna rozpočtu se uloží atomicky.
+- Plánované náklady se nikdy nezapočtou do skutečnosti.
+- Faktura se nikdy nepovažuje za přijatou platbu.
+- Neúplné zdrojové náklady zřetelně označí výsledek jako neúplný.
