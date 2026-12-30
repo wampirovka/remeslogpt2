@@ -122,11 +122,11 @@ export default async function JobDetailPage({
           FROM stock_movement_lines sml
           JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
           WHERE sml.company_id = ${context.membership.company_id}::uuid AND sml.job_id = ${id}::uuid
-            AND sm.movement_type IN ('consumption', 'return') AND sml.cost_total_czk IS NOT NULL), 0)::text AS material_cost_czk,
+            AND sm.movement_type = 'consumption' AND sml.cost_total_czk IS NOT NULL), 0)::text AS material_cost_czk,
         (SELECT COUNT(*) FROM stock_movement_lines sml
           JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
           WHERE sml.company_id = ${context.membership.company_id}::uuid AND sml.job_id = ${id}::uuid
-            AND sm.movement_type IN ('consumption', 'return') AND sml.cost_total_czk IS NULL) AS unvalued_material_lines,
+            AND sm.movement_type = 'consumption' AND sml.cost_total_czk IS NULL) AS unvalued_material_lines,
         COALESCE((SELECT SUM(wl.labor_cost_snapshot_czk) FROM work_logs wl
           WHERE wl.company_id = ${context.membership.company_id}::uuid AND wl.job_id = ${id}::uuid
             AND wl.status = 'approved' AND wl.voided_at IS NULL), 0)::text AS labor_cost_czk,
@@ -229,11 +229,11 @@ export default async function JobDetailPage({
       {canViewInternalCosts && jobCostSummary && <section className="job-material-costs">
         <div className="section-heading"><div><div className="eyebrow">INTERNÍ NÁKLADY</div><h2>Skutečné náklady zakázky</h2></div><Link href="/settings/labor-costs">Nastavit hodinové sazby</Link></div>
         <div className="job-material-list">
-          <div className="job-material-row"><strong>Materiál (skladová spotřeba po vratkách)</strong><strong>{Number(jobCostSummary.material_cost_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
+          <div className="job-material-row"><strong>Materiál (oceněná skladová spotřeba)</strong><strong>{Number(jobCostSummary.material_cost_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
           <div className="job-material-row"><strong>Schválená práce ({Math.floor(Number(jobCostSummary.approved_minutes) / 60)} h {String(Number(jobCostSummary.approved_minutes) % 60).padStart(2, "0")} min)</strong><strong>{Number(jobCostSummary.labor_cost_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
           <div className="job-material-row"><strong>Celkem oceněno</strong><strong>{(Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk)).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
         </div>
-        {(Number(jobCostSummary.unvalued_material_lines) > 0 || Number(jobCostSummary.unvalued_work_logs) > 0) && <p role="status">Pozor: {Number(jobCostSummary.unvalued_material_lines)} skladových pohybů a {Number(jobCostSummary.unvalued_work_logs)} schválených výkazů nemá úplné ocenění. Zobrazený součet je proto neúplný.</p>}
+        {(Number(jobCostSummary.unvalued_material_lines) > 0 || Number(jobCostSummary.unvalued_work_logs) > 0) && <p role="status">Pozor: {Number(jobCostSummary.unvalued_material_lines)} skladových pohybů a {Number(jobCostSummary.unvalued_work_logs)} schválených výkazů nemá úplné ocenění. Zobrazený součet je proto neúplný. Vratky zatím nejsou propojené s původním výdejem a do oceněné spotřeby se proto nezapočítávají.</p>}
       </section>}
 
       {canViewPurchaseCosts && <section className="job-material-costs">
