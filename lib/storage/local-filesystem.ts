@@ -52,11 +52,15 @@ export async function writeLocalObject(key: string, data: Uint8Array) {
   await fs.writeFile(target, data, { flag: "wx", mode: 0o600 });
 }
 
-export function openLocalObject(key: string) {
-  // O_NOFOLLOW prevents a replaced object from redirecting reads outside the private store.
-  return createReadStream(pathFromStorageKey(key), {
-    flags: constants.O_RDONLY | constants.O_NOFOLLOW,
-  });
+export async function openLocalObject(key: string) {
+  // Open the file descriptor with O_NOFOLLOW before creating the stream. Node's
+  // createReadStream flags option is string-typed, so passing numeric flags there
+  // would fail TypeScript validation and lose the no-symlink guarantee.
+  const handle = await fs.open(
+    pathFromStorageKey(key),
+    constants.O_RDONLY | constants.O_NOFOLLOW,
+  );
+  return createReadStream("", { fd: handle.fd, autoClose: true });
 }
 
 export async function localObjectExists(key: string) {
