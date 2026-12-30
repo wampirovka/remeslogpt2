@@ -41,7 +41,7 @@ export async function GET(
   }
 
   try {
-    const stream = openLocalObject(attachment.file.storage_key);
+    const stream = await openLocalObject(attachment.file.storage_key);
     return new Response(Readable.toWeb(stream) as ReadableStream, {
       headers: {
         "Content-Type": attachment.file.mime_type,
