@@ -77,7 +77,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <div className="purchase-document-list">
             {movements.map((movement) => (
               <div className="purchase-document-row" key={movement.id}>
-                <span><strong>{LABELS[movement.movement_type] ?? movement.movement_type}</strong><small>{movement.lines.map((line) => line.material.name + (line.job ? " · " + line.job.job_number : "")).join(", ")} · {movement.author.user.name} · {new Intl.DateTimeFormat("cs-CZ").format(movement.created_at)}</small></span>
+                <span><strong>{LABELS[movement.movement_type] ?? movement.movement_type}</strong><small>{movement.lines.map((line) => line.material.name + (line.job ? " · " + line.job.job_number : "")).join(", ")} · {movement.author.user.name} · {new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague" }).format(movement.created_at)}</small></span>
                 <span className="purchase-document-total">{movement.lines.map((line) => (line.direction === "in" ? "+" : "−") + Number(line.quantity).toLocaleString("cs-CZ", { maximumFractionDigits: 3 }) + " " + (line.unit_snapshot || line.material.unit || "ks")).join(", ")}</span>
                 <span className="status-pill">{movement.lines.length} položek</span>
               </div>

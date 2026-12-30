@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "../../lib/session";
 import { withContext } from "../../lib/db";
 import { recordAuditEvent } from "../../lib/audit";
+import type { Prisma } from "../../generated/client";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,7 +20,7 @@ function scaledToString(value: bigint, scale: number) {
   const base = BigInt(10) ** BigInt(scale);
   return `${value / base}.${String(value % base).padStart(scale, "0")}`;
 }
-async function ensureDefaultLocation(tx: Parameters<Parameters<typeof withContext>[2]>[0], companyId: string) {
+async function ensureDefaultLocation(tx: Prisma.TransactionClient, companyId: string) {
   await tx.$executeRaw`
     INSERT INTO stock_locations (id, company_id, name, is_default)
     VALUES (${randomUUID()}::uuid, ${companyId}::uuid, 'Hlavní sklad', true)

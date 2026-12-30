@@ -1,6 +1,6 @@
 -- Zásobní evidence je vedena výhradně jako neměnná kniha skladových pohybů.
-CREATE TYPE stock_movement_type AS ENUM ('receipt', 'consumption', 'return', 'adjustment_in', 'adjustment_out');
-CREATE TYPE stock_direction AS ENUM ('in', 'out');
+CREATE TYPE "StockMovementType" AS ENUM ('receipt', 'consumption', 'return', 'adjustment_in', 'adjustment_out');
+CREATE TYPE "StockDirection" AS ENUM ('in', 'out');
 
 CREATE TABLE materials (
   id uuid PRIMARY KEY,
@@ -37,7 +37,7 @@ CREATE INDEX purchase_items_company_material_idx ON purchase_items(company_id, m
 CREATE TABLE stock_movements (
   id uuid PRIMARY KEY,
   company_id uuid NOT NULL REFERENCES companies(id) ON DELETE RESTRICT,
-  movement_type stock_movement_type NOT NULL,
+  movement_type "StockMovementType" NOT NULL,
   note varchar(1000),
   created_by uuid NOT NULL,
   created_at timestamptz(3) NOT NULL DEFAULT now(),
@@ -56,7 +56,7 @@ CREATE TABLE stock_movement_lines (
   location_id uuid NOT NULL,
   job_id uuid,
   purchase_item_id uuid,
-  direction stock_direction NOT NULL,
+  direction "StockDirection" NOT NULL,
   quantity numeric(14,3) NOT NULL,
   unit_snapshot varchar(20),
   CONSTRAINT stock_movement_lines_company_id_uq UNIQUE (company_id, id),
@@ -98,10 +98,10 @@ REVOKE UPDATE, DELETE, TRUNCATE ON stock_movements, stock_movement_lines FROM re
 CREATE FUNCTION guard_stock_movement_line()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-  movement_kind stock_movement_type;
+  movement_kind "StockMovementType";
   item_quantity numeric;
   item_material uuid;
-  item_status purchase_status;
+  item_status "PurchaseStatus";
   received_quantity numeric;
   available_quantity numeric;
   job_consumed numeric;
@@ -236,3 +236,20 @@ FROM roles r
 CROSS JOIN (VALUES ('stock.view'), ('stock.consume'), ('stock.return')) p(permission_code)
 WHERE r.system_key = 'EMPLOYEE'
 ON CONFLICT DO NOTHING;
+
+CREATE FUNCTION ensure_stock_movement_has_lines()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM stock_movement_lines
+    WHERE company_id = NEW.company_id AND movement_id = NEW.id
+  ) THEN
+    RAISE EXCEPTION 'Stock movement must contain at least one line' USING ERRCODE = '23514';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER stock_movement_requires_line_trg
+AFTER INSERT ON stock_movements
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION ensure_stock_movement_has_lines();

@@ -42,7 +42,7 @@ export default async function PurchaseDetailPage({
             purchaseItemAllocations: {
               include: { job: { select: { id: true, job_number: true, title: true } } },
             },
-            stockMovementLines: { where: { movement: { movement_type: "receipt" } } },
+            stockMovementLines: true,
           },
         },
       },
