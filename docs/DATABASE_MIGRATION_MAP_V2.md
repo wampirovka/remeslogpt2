@@ -193,3 +193,9 @@ Další krok po schválení mapy: navrhnout konkrétní cílové Prisma modely, 
 - Migrace je idempotentní přes `ON CONFLICT DO NOTHING`.
 - Webová DB role může katalog číst, nikoli měnit.
 - CI kontroluje přítomnost základních kódů a práva aplikační role.
+
+
+### 0008 – ochrana kontaktních osob zákazníků
+- Odebere aplikační DB roli právo fyzicky mazat záznamy `customer_contacts`.
+- Kontaktní osoby zůstávají zachované; případná archivace nebo oprava musí mít explicitní doménové workflow a audit.
+- CI kontroluje zákaz DELETE a ověřuje RLS/FORCE RLS také pro `customer_contacts` a `customer_addresses`.
