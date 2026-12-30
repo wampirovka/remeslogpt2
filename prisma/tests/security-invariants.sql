@@ -113,5 +113,5 @@ BEGIN
   IF visible_jobs <> 0 THEN
     RAISE EXCEPTION 'Cross-tenant job leak: expected 0 jobs in company 10, got %', visible_jobs;
   END IF;
-END $audit$;
+END $$;
 ROLLBACK;
