@@ -129,3 +129,48 @@ export async function publishOffer(formData: FormData) {
   revalidatePath("/offers/"+offerId);
   redirect("/offers/"+offerId+"?published=1");
 }
+
+
+export async function deleteOfferItem(formData: FormData) {
+  const context = await requirePermission("offers.manage");
+  const offerId = String(formData.get("offer_id") ?? "");
+  const itemId = String(formData.get("item_id") ?? "");
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(offerId) || !uuid.test(itemId)) throw new Error("Neplatná položka nabídky.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const rows = await tx.$queryRaw<Array<{ version_id: string }>>`
+      SELECT i.version_id
+      FROM offer_items i
+      JOIN offer_versions v ON v.company_id=i.company_id AND v.id=i.version_id
+      WHERE i.company_id=${context.membership.company_id}::uuid
+        AND i.id=${itemId}::uuid AND v.offer_id=${offerId}::uuid
+        AND v.status='draft'
+      FOR UPDATE OF v
+    `;
+    const versionId = rows[0]?.version_id;
+    if (!versionId) throw new Error("Položka neexistuje nebo už není součástí upravitelného konceptu.");
+
+    await tx.$executeRaw`
+      DELETE FROM offer_items
+      WHERE company_id=${context.membership.company_id}::uuid AND id=${itemId}::uuid
+    `;
+    await tx.$executeRaw`
+      UPDATE offer_versions SET
+        subtotal=(SELECT COALESCE(SUM(quantity*unit_price),0) FROM offer_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${versionId}::uuid),
+        discount_total=(SELECT COALESCE(SUM(quantity*unit_price-line_total),0) FROM offer_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${versionId}::uuid),
+        total=(SELECT COALESCE(SUM(line_total),0) FROM offer_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${versionId}::uuid)
+      WHERE company_id=${context.membership.company_id}::uuid AND id=${versionId}::uuid
+    `;
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "offer.item_removed",
+      entity: "offer",
+      entityId: offerId,
+      data: { versionId, itemId },
+    });
+  });
+  revalidatePath("/offers/" + offerId);
+  redirect("/offers/" + offerId + "?item=removed");
+}
