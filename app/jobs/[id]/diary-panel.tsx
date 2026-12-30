@@ -1,18 +1,18 @@
 import { withContext } from "../../../lib/db";
-import { createDiaryEntry } from "../diary-actions";
+import { createDiaryEntry, reviseDiaryEntry } from "../diary-actions";
 
 export default async function DiaryPanel({
   jobId,
   userId,
   companyId,
-  membershipId,
   canCreate,
+  canEdit,
 }: {
   jobId: string;
   userId: string;
   companyId: string;
-  membershipId: string;
   canCreate: boolean;
+  canEdit: boolean;
 }) {
   const entries = await withContext(userId, companyId, (tx) =>
     tx.diaryEntry.findMany({
@@ -22,7 +22,6 @@ export default async function DiaryPanel({
         author: { include: { user: true } },
         diaryEntryRevisions: {
           orderBy: { revision: "desc" },
-          take: 1,
           include: { editor: { include: { user: true } } },
         },
       },
@@ -49,12 +48,37 @@ export default async function DiaryPanel({
       {entries.length === 0 ? <p>Deník zatím neobsahuje žádné zápisy.</p> : (
         <ol style={{ paddingLeft: 22 }}>
           {entries.map((entry) => {
-            const revision = entry.diaryEntryRevisions[0];
+            const latest = entry.diaryEntryRevisions[0];
             return (
-              <li key={entry.id} style={{ marginBottom: 18 }}>
+              <li key={entry.id} style={{ marginBottom: 22 }}>
                 <p><strong>{entry.occurred_at.toLocaleString("cs-CZ")}</strong> · {entry.author.user.name}</p>
-                <p style={{ whiteSpace: "pre-wrap" }}>{revision?.text ?? "Text zápisu není dostupný."}</p>
-                <small>Revize {revision?.revision ?? "?"}{revision ? " · naposledy upravil/a " + revision.editor.user.name : ""}</small>
+                <p style={{ whiteSpace: "pre-wrap" }}>{latest?.text ?? "Text zápisu není dostupný."}</p>
+                <small>Aktuální revize {latest?.revision ?? "?"}{latest ? " · upravil/a " + latest.editor.user.name + " · " + latest.edited_at.toLocaleString("cs-CZ") : ""}</small>
+                {canEdit && latest && (
+                  <details style={{ marginTop: 10 }}>
+                    <summary>Upravit zápis (vytvořit novou revizi)</summary>
+                    <form action={reviseDiaryEntry} style={{ display: "grid", gap: 8, marginTop: 8 }}>
+                      <input type="hidden" name="job_id" value={jobId} />
+                      <input type="hidden" name="entry_id" value={entry.id} />
+                      <input type="hidden" name="revision" value={latest.revision} />
+                      <textarea name="text" required maxLength={10000} rows={5} defaultValue={latest.text} style={{ display: "block", padding: 10, width: "100%", boxSizing: "border-box" }} />
+                      <button type="submit" style={{ padding: 9, justifySelf: "start" }}>Uložit jako novou revizi</button>
+                    </form>
+                  </details>
+                )}
+                {entry.diaryEntryRevisions.length > 1 && (
+                  <details style={{ marginTop: 8 }}>
+                    <summary>Historie revizí ({entry.diaryEntryRevisions.length})</summary>
+                    <ol>
+                      {entry.diaryEntryRevisions.map((revision) => (
+                        <li key={revision.revision} style={{ marginTop: 8 }}>
+                          <small>Revize {revision.revision} · {revision.edited_at.toLocaleString("cs-CZ")} · {revision.editor.user.name}</small>
+                          <p style={{ whiteSpace: "pre-wrap" }}>{revision.text}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
               </li>
             );
           })}
