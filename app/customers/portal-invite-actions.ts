@@ -60,3 +60,20 @@ export async function revokeCustomerPortalInvite(formData: FormData) {
   });
   revalidatePath(`/customers/${customerId}`);
 }
+
+
+export async function setCustomerPortalIdentityStatus(formData: FormData) {
+  const context = await requirePermission("customers.portal.manage");
+  const customerId = String(formData.get("customer_id") ?? "");
+  const identityId = String(formData.get("identity_id") ?? "");
+  const status = String(formData.get("status") ?? "");
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(customerId) || !uuid.test(identityId) || !["active", "disabled"].includes(status)) {
+    throw new Error("Neplatná zákaznická identita.");
+  }
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    await tx.$queryRaw`SELECT portal_set_identity_status(${identityId}::uuid, ${status}::"CustomerPortalIdentityStatus")`;
+  });
+  revalidatePath(`/customers/${customerId}`);
+}
