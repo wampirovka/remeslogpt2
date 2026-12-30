@@ -114,3 +114,20 @@ První implementační krok byl proveden na této větvi:
 - Helpery jsou připravené pro další serverové routy a akce; zatím nebyly migrovány všechny existující endpointy.
 - Nebyl proveden build, Prisma generate, aplikace migrace ani runtime integrační test. Změny proto zatím nejsou označeny jako provozně ověřené.
 - Kritické OWNER-only operace zatím nemají UI ani obslužné endpointy; jejich zákaz pro ADMIN musí být vynucen při implementaci správy firmy/členů.
+
+
+## 8. Další bezpečnostní zpevnění
+
+Po implementaci guardů byla nalezena ještě důležitější DB mezera: obecný grant z migrace 0002 dovoloval aplikačnímu DB loginu zapisovat do `memberships` a `role_permissions`. To by při chybě v endpointu umožnilo eskalaci oprávnění.
+
+Doplněno:
+- migrace `0005_audit_append_only`: zákaz UPDATE/DELETE/TRUNCATE auditních událostí na úrovni DB oprávnění i triggerů,
+- migrace `0006_protect_membership_and_permissions`: aplikační login má na memberships a role_permissions pouze SELECT,
+- `lib/audit.ts`: pomocník pro zápis auditu ve stejné transakci jako doménová změna,
+- `requireOwner()`: explicitní kontrola pouze pro OWNER,
+- kritické permission codes jsou vyňaty z wildcard OWNER/ADMIN oprávnění,
+- CI workflow pro PostgreSQL migrace, seed, Prisma validaci, TypeScript a produkční build.
+
+Důsledek: budoucí správa členství/rolí musí používat důvěryhodný provisioning mechanismus. Nesmí se obnovit plošná práva INSERT/UPDATE na membership nebo role_permissions.
+
+Stav ověření: workflow byl přidán, ale výsledek běhu zatím není k dispozici. Bez zeleného CI nelze označit migrace ani build za ověřené.
