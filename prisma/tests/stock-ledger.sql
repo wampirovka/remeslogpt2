@@ -191,7 +191,7 @@ BEGIN
   END;
 
   BEGIN
-    UPDATE stock_movements SET note = 'tampered' WHERE company_id = company AND id = movement;
+    UPDATE stock_movements SET note = 'tampered' WHERE company_id = company AND id = '00000000-0000-0000-0000-000000000939';
     RAISE EXCEPTION 'Stock movement UPDATE unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
   END;
