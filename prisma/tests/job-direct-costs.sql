@@ -16,6 +16,14 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
   END;
 
+  BEGIN
+    UPDATE job_direct_costs
+    SET voided_at=now(),voided_by=owner_membership,void_reason=NULL
+    WHERE company_id=company AND id=cost_id;
+    RAISE EXCEPTION 'Direct cost voiding without a reason unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+
   UPDATE job_direct_costs
   SET voided_at=now(),voided_by=owner_membership,void_reason='Duplicitně zadaný náklad'
   WHERE company_id=company AND id=cost_id;
