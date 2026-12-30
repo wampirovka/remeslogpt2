@@ -8,6 +8,12 @@ on:
     branches:
       - main
 
+# Nový push ruší starší CI běhy stejné větve, aby se fronta nezaplňovala
+# zastaralými commity, které už stejně nebudou kandidátem na merge.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
