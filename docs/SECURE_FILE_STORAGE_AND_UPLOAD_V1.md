@@ -1,6 +1,6 @@
 # Bezpečné soubory a fotografie – návrh V1
 
-Stav: návrh pro větev `architecture/database-v2`. Zatím bez změny databáze a bez implementace uploadu.
+Stav: architektonický návrh s implementovaným databázovým základem, lokálním privátním filesystem adaptérem a prvním upload/download tokem pro stavební deník. Aktuální implementační rozsah a omezení shrnuje `docs/DIARY_FILE_UPLOAD_V1.md`.
 
 ## 1. Cíl a hranice
 
@@ -144,14 +144,9 @@ Auditní události: upload zahájen, upload odmítnut, soubor ověřen, připoje
 6. Napojit UI fotografií a dokumentů na stavební deník.
 7. Doplnit testy tenant izolace, neoprávněného stažení, falešného MIME typu, překročení limitu, opakovaného dokončení a neúplných uploadů.
 
-## 10. Rozhodnutí před implementací
+## 10. Rozhodnutí o prvním prostředí
 
-Kód může zůstat provider-agnostic, ale první adaptér potřebuje znát cílové prostředí. Preferovaná cesta je:
-
-- vlastní serverové úložiště, pokud bude aplikace provozována na vlastním serveru s trvalým diskem a zálohami;
-- S3-kompatibilní privátní bucket, pokud bude aplikace hostována na Vercelu nebo jiné serverless platformě.
-
-Dokud není známé cílové prostředí, nevybírat konkrétního dodavatele ani nevymýšlet lokální disk jako produkční řešení.
+Pro první produkční nasazení bylo zvoleno vlastní serverové úložiště s persistentním diskem. Lokální adaptér je implementován v `lib/storage/local-filesystem.ts`; konfigurace používá `FILE_STORAGE_ROOT` a cesta musí být mimo veřejný webroot. Cloudový/S3 adaptér zůstává možným budoucím rozšířením, nikoli součástí první implementace.
 
 
 ## 10. Databázový základ – implementováno v migraci 0012
