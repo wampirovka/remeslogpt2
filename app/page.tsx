@@ -62,6 +62,7 @@ export default async function Page({
         {(permissions.has("*") || permissions.has("jobs.worklog.create") || permissions.has("jobs.worklog.review") || permissions.has("jobs.view_all")) && <Link href="/worklogs">Pracovní výkazy</Link>}
         {(permissions.has("*") || permissions.has("purchases.view")) && <Link href="/purchases">Nákupy a materiál</Link>}
         {(permissions.has("*") || permissions.has("stock.view")) && <Link href="/stock">Sklad</Link>}
+        {permissions.has("*") && <Link href="/settings/labor-costs">Interní hodinové náklady</Link>}
         {(permissions.has("*") || permissions.has("jobs.create")) && <Link href="/jobs/new">+ Nová zakázka</Link>}
       </nav>
 
