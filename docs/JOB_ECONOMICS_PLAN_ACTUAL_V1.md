@@ -1,7 +1,6 @@
 # Ekonomika zakázky V1 – plán, skutečnost a výnos
 
 ## Cíl a hranice
-
 Ekonomika zakázky poskytuje majiteli a oprávněným vedoucím přehled, zda zakázka odpovídá původnímu rozpočtu a jaký je její skutečný interní výsledek. Nejde o účetnictví ani o automatické vystavování faktur.
 
 Zachovávají se tři nezávislé pohledy:
@@ -11,19 +10,20 @@ Zachovávají se tři nezávislé pohledy:
 
 Žádná interní kalkulace nesmí sama vytvořit skladový pohyb, fakturu, finanční pohyb ani daňový výdaj.
 
+## Implementováno v první etapě
+
+- job_cost_plans – jeden interní plán na zakázku.
+- job_cost_plan_versions – koncept a publikované verze s autorem, časem a důvodem publikace.
+- job_cost_plan_items – kategorie, popis, množství, jednotka a plánovaný jednotkový náklad v CZK.
+- Oprávnění jobs.cost_plan.view a jobs.cost_plan.manage; OWNER/ADMIN mají standardní wildcard a MANAGER má explicitní přístup.
+- Server actions pro přidání položky, odebrání položky konceptu a publikaci.
+- UI rozpočtu na detailu zakázky.
+- Tenant RLS, složené tenant FK, auditní události a DB ochrana publikovaných verzí/položek.
+- Publikovaná verze se nepřepisuje. Nová úprava po publikaci vytvoří další koncept/verzi; historická verze zůstane zachována.
+
+Kategorie plánu: materiál, práce, subdodávka, doprava a ostatní. Interní plán není zákaznická nabídka a nezakládá výnos.
+
 ## Doménové rozlišení
-
-### Plán nákladů
-
-Rozpočet obsahuje řádky s kategorií (materiál, práce, subdodávka, doprava, ostatní), popisem, množstvím, jednotkou, jednotkovým plánovaným nákladem a součtem. Částky se ukládají jako Decimal v CZK. Množství a jednotková cena jsou oddělené.
-
-Rozpočet má koncept a neměnné verze:
-- koncept lze upravovat;
-- publikovaná/schválená verze je neměnný snapshot;
-- změna rozpočtu vytvoří další verzi s autorem, časem a důvodem;
-- zakázka ukazuje původní schválený plán i poslední platný plán, aby se změny neztratily.
-
-Interní nákladový plán není automaticky zákaznická nabídka. Pozdější zákaznická nabídka může z rozpočtu převzít vybrané řádky, ale musí vzniknout vlastní cenový snapshot a schvalovací proces.
 
 ### Skutečné náklady
 
@@ -58,28 +58,26 @@ Marže a zisk se vypočítají až tehdy, když existuje důvěryhodný výnosov
 ## Oprávnění a audit
 
 - Čtení interních nákladů a rozpočtů je samostatné oprávnění; zaměstnanci nevidí interní sazby, náklady, marže ani zisk.
-- Změna konceptu rozpočtu vyžaduje oprávnění k úpravě ekonomiky zakázky.
-- Publikace verze a změna schváleného plánu vyžaduje zvláštní oprávnění a důvod.
+- Změna konceptu rozpočtu vyžaduje jobs.cost_plan.manage.
+- Publikace verze vyžaduje důvod.
 - Každá změna rozpočtu se audituje v téže transakci.
 - Přístup se ověřuje serverově, včetně tenant scope a přístupu k zakázce.
 - Historické schválené verze ani skutečné nákladové snapshoty se nepřepisují.
 
-## Doporučené implementační pořadí
+## Další implementační kroky
 
-1. Přidat oprávnění pro čtení a správu ekonomiky zakázky.
-2. Přidat modely JobCostPlan, JobCostPlanVersion, JobCostPlanItem a neměnné schválené verze.
-3. Implementovat koncept, editaci řádků, publikaci verze, historii a audit.
-4. Přidat přehled plán vs. skutečnost s explicitním indikátorem úplnosti.
-5. Teprve potom připojit zákaznické nabídky a fakturaci jako samostatné domény.
-6. Další přímé náklady a subdodávky připojit přes deduplikované zdrojové vazby.
+1. Přidat úpravu existujících položek konceptu a explicitní vytvoření nové verze.
+2. Zobrazit souhrn plán vs. skutečnost s indikátorem úplnosti a přesnými kategoriemi.
+3. Připojit zákaznické nabídky a fakturaci jako samostatné domény.
+4. Přidat další přímé náklady a subdodávky přes deduplikované zdrojové vazby.
 
 ## Akceptační scénáře
 
 - Uživatel z jiné firmy nemůže plán číst ani měnit.
 - Zaměstnanec bez příslušného oprávnění nevidí částky ani přes přímý endpoint.
-- Koncept lze upravit, publikovanou verzi nelze přepsat.
+- Koncept lze upravit, publikovanou verzi nelze přepsat ani z ní přesunout položku.
 - Publikace nové verze zachová původní verzi, autora, čas a důvod.
-- Souběžné úpravy stejného konceptu se řeší kontrolou verze.
+- Souběžné úpravy položek a publikace jsou serializovány zámkem verze.
 - Audit a změna rozpočtu se uloží atomicky.
 - Plánované náklady se nikdy nezapočtou do skutečnosti.
 - Faktura se nikdy nepovažuje za přijatou platbu.
