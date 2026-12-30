@@ -81,7 +81,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -92,6 +92,13 @@ BEGIN
       RAISE EXCEPTION 'RLS must be enabled and forced on %', protected_table;
     END IF;
   END LOOP;
+
+  IF NOT has_table_privilege('remeslo_web', 'stock_valuation_balances', 'SELECT')
+     OR has_table_privilege('remeslo_web', 'stock_valuation_balances', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'stock_valuation_balances', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'stock_valuation_balances', 'DELETE') THEN
+    RAISE EXCEPTION 'Stock valuation balances must be read-only for the web role';
+  END IF;
 
   IF NOT has_table_privilege('remeslo_web', 'stock_movements', 'SELECT')
      OR NOT has_table_privilege('remeslo_web', 'stock_movements', 'INSERT')
