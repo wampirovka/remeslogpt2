@@ -10,12 +10,17 @@ export async function createJob(formData: FormData) {
   const context = await requirePermission("jobs.create");
   const customerId = String(formData.get("customer_id") ?? "");
   const title = String(formData.get("title") ?? "").trim();
+  const siteAddressIdValue = String(formData.get("site_address_id") ?? "").trim();
+  const siteAddressId = siteAddressIdValue || null;
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId)) {
     throw new Error("Vyberte platného zákazníka.");
   }
   if (!title || title.length > 200) {
     throw new Error("Název zakázky musí mít 1 až 200 znaků.");
+  }
+  if (siteAddressId && !/^[0-9a-f-]{36}$/i.test(siteAddressId)) {
+    throw new Error("Vyberte platnou realizační adresu.");
   }
 
   const year = Number(new Intl.DateTimeFormat("en", {
@@ -32,6 +37,19 @@ export async function createJob(formData: FormData) {
       },
     });
     if (!customer) throw new Error("Zákazník neexistuje nebo je archivovaný.");
+    const siteAddress = siteAddressId
+      ? await tx.customerAddress.findFirst({
+          where: {
+            id: siteAddressId,
+            company_id: context.membership.company_id,
+            customer_id: customer.id,
+            type: "site",
+          },
+        })
+      : null;
+    if (siteAddressId && !siteAddress) {
+      throw new Error("Realizační adresa nepatří vybranému zákazníkovi nebo není označena jako realizační.");
+    }
 
     // Číselná řada se atomicky srovná s již existujícími zakázkami.
     // Při souběhu konflikt na primárním klíči serializuje přidělení čísla.
@@ -81,6 +99,17 @@ export async function createJob(formData: FormData) {
           ico: customer.ico,
           dic: customer.dic,
         },
+        ...(siteAddress ? {
+          site_address_id: siteAddress.id,
+          site_address_snapshot: {
+            id: siteAddress.id,
+            type: siteAddress.type,
+            street: siteAddress.street,
+            city: siteAddress.city,
+            zip: siteAddress.zip,
+            country: siteAddress.country,
+          },
+        } : {}),
       },
     });
 
