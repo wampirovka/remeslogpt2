@@ -108,19 +108,30 @@ BEGIN
     IF OLD.status='published' THEN
       RAISE EXCEPTION 'Published offer versions are immutable.' USING ERRCODE='55000';
     END IF;
-    IF ROW(NEW.id,NEW.company_id,NEW.offer_id,NEW.version_number,NEW.title,NEW.scope_description,
-           NEW.issued_on,NEW.valid_until,NEW.currency,NEW.subtotal,NEW.discount_total,NEW.total,
-           NEW.payment_terms,NEW.delivery_terms,NEW.note,NEW.customer_snapshot,NEW.company_snapshot,
-           NEW.created_by,NEW.created_at)
+    IF ROW(NEW.id,NEW.company_id,NEW.offer_id,NEW.version_number,NEW.created_by,NEW.created_at)
        IS DISTINCT FROM
-       ROW(OLD.id,OLD.company_id,OLD.offer_id,OLD.version_number,OLD.title,OLD.scope_description,
-           OLD.issued_on,OLD.valid_until,OLD.currency,OLD.subtotal,OLD.discount_total,OLD.total,
-           OLD.payment_terms,OLD.delivery_terms,OLD.note,OLD.customer_snapshot,OLD.company_snapshot,
-           OLD.created_by,OLD.created_at) THEN
-      RAISE EXCEPTION 'Offer version identity and content cannot be changed during publication.' USING ERRCODE='55000';
+       ROW(OLD.id,OLD.company_id,OLD.offer_id,OLD.version_number,OLD.created_by,OLD.created_at) THEN
+      RAISE EXCEPTION 'Offer version identity cannot be changed.' USING ERRCODE='55000';
+    END IF;
+    -- Draft content remains editable. The only transition out of draft is
+    -- publication, and publication must not change the content being frozen.
+    IF NEW.status = 'draft' THEN
+      IF NEW.published_at IS NOT NULL OR NEW.published_by IS NOT NULL THEN
+        RAISE EXCEPTION 'Draft offer versions cannot have publication metadata.' USING ERRCODE='55000';
+      END IF;
+      RETURN NEW;
     END IF;
     IF NEW.status <> 'published' OR NEW.published_at IS NULL OR NEW.published_by IS NULL THEN
       RAISE EXCEPTION 'A draft can only transition once to published.' USING ERRCODE='55000';
+    END IF;
+    IF ROW(NEW.title,NEW.scope_description,NEW.issued_on,NEW.valid_until,NEW.currency,
+           NEW.subtotal,NEW.discount_total,NEW.total,NEW.payment_terms,NEW.delivery_terms,
+           NEW.note,NEW.customer_snapshot,NEW.company_snapshot)
+       IS DISTINCT FROM
+       ROW(OLD.title,OLD.scope_description,OLD.issued_on,OLD.valid_until,OLD.currency,
+           OLD.subtotal,OLD.discount_total,OLD.total,OLD.payment_terms,OLD.delivery_terms,
+           OLD.note,OLD.customer_snapshot,OLD.company_snapshot) THEN
+      RAISE EXCEPTION 'Offer content cannot change during publication.' USING ERRCODE='55000';
     END IF;
     RETURN NEW;
   END IF;
