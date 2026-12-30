@@ -81,7 +81,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -98,6 +98,13 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'stock_valuation_balances', 'UPDATE')
      OR has_table_privilege('remeslo_web', 'stock_valuation_balances', 'DELETE') THEN
     RAISE EXCEPTION 'Stock valuation balances must be read-only for the web role';
+  END IF;
+
+  IF NOT has_table_privilege('remeslo_web', 'labor_cost_rates', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'labor_cost_rates', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'labor_cost_rates', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'labor_cost_rates', 'DELETE') THEN
+    RAISE EXCEPTION 'Labor cost rates must be readable/appendable but not mutable for the web role';
   END IF;
 
   IF NOT has_table_privilege('remeslo_web', 'stock_movements', 'SELECT')
