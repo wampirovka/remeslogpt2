@@ -149,7 +149,13 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'offer_decisions', 'INSERT')
      OR has_table_privilege('remeslo_web', 'offer_decisions', 'UPDATE')
      OR has_table_privilege('remeslo_web', 'offer_decisions', 'DELETE') THEN
-    RAISE EXCEPTION 'Offer decisions must remain read-only until portal-scoped writes are implemented';
+    RAISE EXCEPTION 'Offer decisions must remain read-only through direct table access';
+  END IF;
+
+  IF NOT has_function_privilege('remeslo_app', 'portal_offer_payload(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('remeslo_app', 'portal_decide_offer(uuid,uuid,"OfferDecisionType",character varying)', 'EXECUTE')
+     OR has_function_privilege('remeslo_app', 'portal_decide_offer(uuid,"OfferDecisionType",character varying)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Portal role must use scoped offer functions and must not execute the unbound decision overload';
   END IF;
 END $$;
 
