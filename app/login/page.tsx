@@ -12,8 +12,11 @@ export default function Login() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: data.get("email"), password: data.get("password") }),
     }).catch(() => null);
-    if (res?.ok) window.location.href = "/companies";
-    else setError("Přihlášení se nepodařilo. Zkontrolujte e-mail a heslo.");
+    if (res?.ok) {
+      const requested = new URLSearchParams(window.location.search).get("callbackURL");
+      const destination = requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : "/companies";
+      window.location.href = destination;
+    } else setError("Přihlášení se nepodařilo. Zkontrolujte e-mail a heslo.");
   }
   const field = { display: "block", width: "100%", padding: 12, marginBottom: 12, fontSize: 16, boxSizing: "border-box" as const };
   return (
