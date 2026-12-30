@@ -36,7 +36,7 @@ export default async function Page({
       tx.job.findMany({
         where: jobWhere,
         include: { customer: true },
-        orderBy: [{ updated_at: "desc" }, { job_number: "desc" }],
+        orderBy: [{ created_at: "desc" }, { job_number: "desc" }],
         take: 8,
       }),
       tx.job.groupBy({ by: ["status"], where: jobWhere, _count: { _all: true } }),
@@ -93,7 +93,7 @@ export default async function Page({
           {Object.entries(STATUS_LABELS).map(([key, label]) => (
             <div className="status-item" key={key}>
               <span>{label}</span>
-              <strong>{statusCounts.get(key) ?? 0}</strong>
+              <strong>{statusCounts.get(key as (typeof dashboard.statusGroups)[number]["status"]) ?? 0}</strong>
             </div>
           ))}
         </div>
@@ -120,7 +120,7 @@ export default async function Page({
               <Link className="job-row" href={"/jobs/" + job.id} key={job.id}>
                 <div className="job-main">
                   <strong>{job.title}</strong>
-                  <span>{job.job_number} · {job.customer.name}</span>
+                  <span>{job.job_number} · {typeof job.customer_snapshot === "object" && job.customer_snapshot !== null && !Array.isArray(job.customer_snapshot) && "name" in job.customer_snapshot && typeof job.customer_snapshot.name === "string" ? job.customer_snapshot.name : "Zákazník"}</span>
                 </div>
                 <span className={"status-pill status-" + job.status}>{STATUS_LABELS[job.status] ?? job.status}</span>
                 <span className="job-arrow" aria-hidden="true">›</span>
