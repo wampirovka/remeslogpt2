@@ -18,10 +18,11 @@ Zachovávají se tři nezávislé pohledy:
 - Oprávnění jobs.cost_plan.view a jobs.cost_plan.manage; OWNER/ADMIN mají standardní wildcard a MANAGER má explicitní přístup.
 - Server actions pro přidání a úpravu položky konceptu, odebrání položky konceptu a publikaci.
 - UI rozpočtu na detailu zakázky zobrazuje seskupené verze a součty, umožňuje upravovat položky konceptu a ukazuje kategoriální rozpad publikovaného plánu.
-- Kategoriální skutečnost se nyní zobrazuje jen pro materiál a práci, protože pouze tyto zdroje jsou napojené na skutečné ocenění; u ostatních kategorií se nevymýšlí nulová skutečnost.
+- Kategoriální skutečnost se zobrazuje pro materiál a práci ze skladové knihy a schválených výkazů a pro subdodávky, dopravu a ostatní z ručně evidovaných přímých nákladů.
 - Plán vs. skutečnost je vyhodnocen jen při úplném ocenění evidovaných skladových a pracovních záznamů; jinak je výsledek označen jako neúplný.
 - Databáze vynucuje nejvýše jeden otevřený koncept na zakázku a chrání publikované verze/položky i proti přesunu položky do jiného konceptu.
-- Tenant RLS, složené tenant FK a auditní události.
+- Přímé náklady mají tenant RLS, vazbu na zakázku a autora, auditní událost, neměnné údaje a zneplatnění s důvodem místo mazání.
+- Datový model podporuje jedinečný zdrojový odkaz na alokaci nákupní položky; automatické převzetí nákupních alokací do skutečných nákladů zatím není zapnuté.
 - Publikovaná verze se nepřepisuje. Nová úprava po publikaci vytvoří další koncept/verzi; historická verze zůstane zachována.
 
 Kategorie plánu: materiál, práce, subdodávka, doprava a ostatní. Interní plán není zákaznická nabídka a nezakládá výnos.
@@ -34,7 +35,7 @@ První zdroje skutečnosti zůstávají:
 - materiál: oceňované výdeje ze skladové knihy minus přesně propojené vratky;
 - práce: schválené pracovní výkazy s uloženým nákladovým snapshotem.
 
-Další přímé náklady se doplní později jako samostatný neměnný nákladový záznam s kategorií, datem, částkou, zdrojem/přílohou, autorem a případně vazbou na přijatý doklad nebo finanční pohyb. Jeden zdrojový náklad se nesmí započítat dvakrát. Přijatý doklad ani jeho alokace samy o sobě nejsou automaticky skutečně spotřebovaným nákladem zakázky.
+Subdodávky, doprava a ostatní přímé výdaje se evidují jako samostatné neměnné nákladové záznamy s kategorií, datem, částkou, dodavatelem, poznámkou a autorem. Chybný záznam se zneplatní s důvodem, nemaže se. Datový model umí jednoznačně odkazovat na alokaci nákupní položky, ale automatický import nákupních alokací zatím není aktivní. Přijatý doklad ani jeho alokace samy o sobě nejsou automaticky skutečně spotřebovaným nákladem zakázky.
 
 ### Výnosy
 
@@ -69,7 +70,7 @@ Marže a zisk se vypočítají až tehdy, když existuje důvěryhodný výnosov
 
 ## Další implementační kroky
 
-1. Doplnit samostatné skutečné nákladové záznamy pro subdodávky, dopravu a ostatní přímé náklady včetně deduplikace zdrojů.
+1. Napojit alokace přijatých nákupních dokladů jako zdroj přímých nákladů a vynutit jedinečné převzetí bez dvojího započtení.
 2. Doplnit historii změn položek konceptu a explicitní vytvoření nové verze s přenosem vybraných položek z předchozí verze.
 3. Připojit zákaznické nabídky a fakturaci jako samostatné domény.
 4. Přidat další přímé náklady a subdodávky přes deduplikované zdrojové vazby.
