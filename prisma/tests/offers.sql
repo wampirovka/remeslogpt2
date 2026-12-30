@@ -15,6 +15,14 @@ BEGIN
   VALUES(v,c,o,1,'Základní nabídka',CURRENT_DATE,'{}','{}',m);
   INSERT INTO offer_items(id,company_id,version_id,description,quantity,unit_price,line_total)
   VALUES(i,c,v,'Montáž',1,12500,12500);
+  -- Drafts must remain editable, including recalculated totals.
+  UPDATE offer_versions SET title='Aktualizovaná nabídka',subtotal=12500,total=12500 WHERE id=v;
+  BEGIN
+    INSERT INTO offer_versions(id,company_id,offer_id,version_number,status,title,issued_on,customer_snapshot,company_snapshot,created_by,published_at,published_by)
+    VALUES('00000000-0000-0000-0000-000000000806',c,o,9,'published','Neplatná publikace',CURRENT_DATE,'{}','{}',m,now(),m);
+    RAISE EXCEPTION 'Published version INSERT unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
   UPDATE offer_versions SET status='published',published_at=now(),published_by=m WHERE id=v;
   BEGIN
     UPDATE offer_versions SET title='Přepsáno' WHERE id=v;
