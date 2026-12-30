@@ -128,6 +128,62 @@ export async function reviseDiaryEntry(formData: FormData) {
 }
 
 
+
+export async function updateDiaryAttachment(formData: FormData) {
+  const context = await requirePermission("jobs.diary.edit");
+  const attachmentId = String(formData.get("attachment_id") ?? "");
+  const jobId = String(formData.get("job_id") ?? "");
+  const captionValue = String(formData.get("caption") ?? "").trim();
+  const customerVisible = formData.get("customer_visible") === "on";
+  const sortOrder = Number(formData.get("sort_order") ?? 0);
+
+  if (!UUID.test(attachmentId) || !UUID.test(jobId)) throw new Error("Neplatná příloha.");
+  if (captionValue.length > 500) throw new Error("Popisek může mít nejvýše 500 znaků.");
+  if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 100000) throw new Error("Neplatné pořadí přílohy.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const attachment = await tx.fileAttachment.findFirst({
+      where: {
+        id: attachmentId,
+        company_id: context.membership.company_id,
+        diary_entry: {
+          job_id: jobId,
+          voided_at: null,
+          job: {
+            archived_at: null,
+            ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+          },
+        },
+      },
+      select: { id: true, caption: true, customer_visible: true, sort_order: true },
+    });
+    if (!attachment) throw new Error("Příloha neexistuje nebo k ní nemáte přístup.");
+
+    const caption = captionValue || null;
+    await tx.fileAttachment.update({
+      where: { id: attachmentId },
+      data: { caption, customer_visible: customerVisible, sort_order: sortOrder },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.diary_file_metadata_updated",
+      entity: "file_attachment",
+      entityId: attachmentId,
+      data: {
+        jobId,
+        captionChanged: attachment.caption !== caption,
+        customerVisible: customerVisible,
+        sortOrder,
+      },
+    });
+  });
+
+  revalidatePath("/jobs/" + jobId);
+  redirect("/jobs/" + jobId + "?diary=file-updated");
+}
+
 export async function removeDiaryAttachment(formData: FormData) {
   const context = await requirePermission("jobs.diary.edit");
   const attachmentId = String(formData.get("attachment_id") ?? "");
