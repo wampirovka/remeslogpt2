@@ -221,6 +221,7 @@ model CustomerPortalAccessToken {
   company        Company     @relation(fields: [company_id], references: [id], onDelete: Restrict)
   customer       Customer    @relation(fields: [company_id, customer_id], references: [company_id, id], onDelete: Restrict)
   creator        Membership  @relation("PortalTokenCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  job            Job?        @relation(fields: [company_id, customer_id, job_id], references: [company_id, customer_id, id], onDelete: Restrict)
 
   @@unique([company_id, id])
   @@index([company_id, customer_id, created_at])
@@ -278,8 +279,10 @@ model Job {
   diaryEntries            DiaryEntry[]
   purchaseItemAllocations PurchaseItemAllocation[]
   billingExports          BillingExport[]
+  portalTokens            CustomerPortalAccessToken[]
 
   @@unique([company_id, id])
+  @@unique([company_id, customer_id, id])
   @@unique([company_id, job_number])
   @@index([company_id, status])
   @@index([company_id, customer_id])
