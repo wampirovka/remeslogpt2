@@ -237,3 +237,13 @@ small { color: var(--muted); }
 .worklog-panel .empty-state { margin: 14px 0 0; }
 @media (max-width: 700px) { .worklog-form { grid-template-columns: 1fr 1fr; } .worklog-row { grid-template-columns: 1fr auto; } .worklog-actions { grid-column: 1 / -1; } }
 @media (max-width: 440px) { .worklog-form { grid-template-columns: 1fr; } .worklog-description { grid-column: auto; } .worklog-row { grid-template-columns: 1fr; } .worklog-actions { grid-column: auto; } }
+
+
+/* Company-wide work log overview */
+.worklog-overview-list { padding: 0 16px; }
+.worklog-overview-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+.worklog-overview-row:last-child { border-bottom: 0; }
+.worklog-job-link { color: var(--brand-dark); font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.worklog-overview-row .worklog-actions { grid-column: 1 / -1; }
+@media (max-width: 700px) { .worklog-overview-row { grid-template-columns: minmax(0, 1fr) auto; } .worklog-overview-row .worklog-job-link { grid-column: 1; } .worklog-overview-row .worklog-actions { grid-column: 1 / -1; } }
+@media (max-width: 440px) { .worklog-overview-row { grid-template-columns: 1fr; } .worklog-overview-row .worklog-job-link, .worklog-overview-row .worklog-actions { grid-column: auto; } }

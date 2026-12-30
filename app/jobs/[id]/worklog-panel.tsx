@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { createWorkLog, reviewWorkLog } from "../worklog-actions";
 
 type WorkLogItem = {
@@ -33,6 +36,8 @@ export default function WorkLogPanel({
   canCreate: boolean;
   canReview: boolean;
 }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const totalMinutes = workLogs.reduce((sum, log) => sum + Math.max(0, Math.round((log.ended_at.getTime() - log.started_at.getTime()) / 60000) - log.break_minutes), 0);
   return (
     <section className="worklog-panel">
@@ -41,8 +46,12 @@ export default function WorkLogPanel({
         <span className="customer-count">{Math.floor(totalMinutes / 60)} h {String(totalMinutes % 60).padStart(2, "0")} min</span>
       </div>
       {canCreate && (
-        <form action={createWorkLog} className="worklog-form">
+        <form action={createWorkLog} className="worklog-form" onSubmit={(event) => {
+          const field = event.currentTarget.elements.namedItem("timezone_offset") as HTMLInputElement | null;
+          if (field) field.value = String(new Date().getTimezoneOffset());
+        }}>
           <input type="hidden" name="job_id" value={jobId} />
+          <input type="hidden" name="timezone_offset" value="0" />
           <label>Začátek práce<input type="datetime-local" name="started_at" required /></label>
           <label>Konec práce<input type="datetime-local" name="ended_at" required /></label>
           <label>Přestávka (min)<input type="number" name="break_minutes" min="0" max="1439" defaultValue="0" required /></label>
@@ -56,7 +65,7 @@ export default function WorkLogPanel({
             <article className="worklog-row" key={log.id}>
               <div className="worklog-main">
                 <strong>{log.membership.user.name} · {duration(log)}</strong>
-                <span>{log.started_at.toLocaleString("cs-CZ")} až {log.ended_at.toLocaleString("cs-CZ")}</span>
+                <span>{mounted ? log.started_at.toLocaleString("cs-CZ") : log.started_at.toISOString()} až {mounted ? log.ended_at.toLocaleString("cs-CZ") : log.ended_at.toISOString()}</span>
                 {log.description && <p>{log.description}</p>}
               </div>
               <span className={"status-pill worklog-" + log.status}>{STATUS[log.status]}</span>
