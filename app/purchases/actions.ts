@@ -53,7 +53,7 @@ export async function createPurchaseDocument(formData: FormData) {
     const totalScaled = fixedToScaled(totals[index], 2, 12);
     if (!name || name.length > 200 || unit.length > 20) throw new Error("Každá položka musí mít název (max. 200 znaků); jednotka může mít nejvýše 20 znaků.");
     if (quantityScaled <= BigInt(0)) throw new Error("Množství položky musí být větší než nula.");
-    const unitPriceScaled = (totalScaled * 10000BigInt(0) + quantityScaled / BigInt(2)) / quantityScaled;
+    const unitPriceScaled = (totalScaled * BigInt(100000) + quantityScaled / BigInt(2)) / quantityScaled;
     if (unitPriceScaled > BigInt("99999999999999")) throw new Error("Jednotková cena položky je příliš vysoká.");
     return {
       id: randomUUID(),
