@@ -67,3 +67,65 @@ export async function createOffer(formData: FormData) {
   revalidatePath("/offers");
   redirect("/offers/" + id);
 }
+
+
+export async function addOfferItem(formData: FormData) {
+  const context = await requirePermission("offers.manage");
+  const offerId = String(formData.get("offer_id") ?? "");
+  const description = String(formData.get("description") ?? "").trim();
+  const quantity = String(formData.get("quantity") ?? "");
+  const unit = String(formData.get("unit") ?? "").trim();
+  const unitPrice = String(formData.get("unit_price") ?? "");
+  const discount = String(formData.get("discount_percent") ?? "0");
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const decimal = /^\d{1,10}(?:\.\d{1,4})?$/;
+  if (!uuid.test(offerId) || !description || description.length > 500 ||
+      !decimal.test(quantity) || Number(quantity) <= 0 ||
+      !decimal.test(unitPrice) || !decimal.test(discount) ||
+      Number(discount) > 100 || unit.length > 20) {
+    throw new Error("Zkontrolujte popis, množství, cenu a slevu položky.");
+  }
+  await withContext(context.user.id,context.membership.company_id,async(tx)=>{
+    const offer = await tx.offer.findFirst({where:{id:offerId,company_id:context.membership.company_id},include:{versions:{where:{status:"draft"},take:1}}});
+    const draft = offer?.versions[0];
+    if(!offer || !draft) throw new Error("Nabídka nemá upravitelný koncept.");
+    await tx.$executeRaw`
+      INSERT INTO offer_items(id,company_id,version_id,sort_order,description,quantity,unit,unit_price,discount_percent,line_total)
+      SELECT gen_random_uuid(),${context.membership.company_id}::uuid,${draft.id}::uuid,
+        COALESCE((SELECT MAX(sort_order)+1 FROM offer_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${draft.id}::uuid),0),
+        ${description},${quantity}::numeric,${unit || null},${unitPrice}::numeric,${discount}::numeric,
+        round(${quantity}::numeric * ${unitPrice}::numeric * (1-${discount}::numeric/100),2)
+    `;
+    await tx.$executeRaw`
+      UPDATE offer_versions SET
+        subtotal=(SELECT COALESCE(SUM(quantity*unit_price),0) FROM offer_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${draft.id}::uuid),
+        discount_total=(SELECT COALESCE(SUM(quantity*unit_price-line_total),0) FROM offer_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${draft.id}::uuid),
+        total=(SELECT COALESCE(SUM(line_total),0) FROM offer_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${draft.id}::uuid)
+      WHERE company_id=${context.membership.company_id}::uuid AND id=${draft.id}::uuid
+    `;
+    await recordAuditEvent(tx,{companyId:context.membership.company_id,userId:context.user.id,action:"offer.item_added",entity:"offer",entityId:offerId,data:{versionId:draft.id,description}});
+  });
+  revalidatePath("/offers/"+offerId);
+  redirect("/offers/"+offerId+"?item=added");
+}
+
+export async function publishOffer(formData: FormData) {
+  const context = await requirePermission("offers.publish");
+  const offerId = String(formData.get("offer_id") ?? "");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(offerId)) throw new Error("Neplatná nabídka.");
+  await withContext(context.user.id,context.membership.company_id,async(tx)=>{
+    await tx.$queryRaw`SELECT id FROM offers WHERE company_id=${context.membership.company_id}::uuid AND id=${offerId}::uuid FOR UPDATE`;
+    const offer = await tx.offer.findFirst({where:{id:offerId,company_id:context.membership.company_id},include:{versions:{where:{status:"draft"},take:1}}});
+    const draft=offer?.versions[0];
+    if(!offer || !draft) throw new Error("Nabídka nemá koncept k publikaci.");
+    const count=await tx.offerItem.count({where:{company_id:context.membership.company_id,version_id:draft.id}});
+    if(count===0) throw new Error("Před publikací přidejte alespoň jednu položku.");
+    const now=new Date();
+    await tx.offerVersion.update({where:{company_id_id:{company_id:context.membership.company_id,id:draft.id}},data:{status:"published",published_at:now,published_by:context.membership.id}});
+    await tx.offer.update({where:{company_id_id:{company_id:context.membership.company_id,id:offerId}},data:{status:"sent",version:{increment:1}}});
+    await recordAuditEvent(tx,{companyId:context.membership.company_id,userId:context.user.id,action:"offer.published",entity:"offer",entityId:offerId,data:{versionId:draft.id,versionNumber:draft.version_number}});
+  });
+  revalidatePath("/offers");
+  revalidatePath("/offers/"+offerId);
+  redirect("/offers/"+offerId+"?published=1");
+}
