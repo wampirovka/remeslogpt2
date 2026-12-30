@@ -16,19 +16,24 @@ const LABELS: Record<string, string> = {
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
   const context = await requirePermission("stock.view");
   const canManage = context.permissions.has("*") || context.permissions.has("stock.manage");
+  const canViewCosts = context.permissions.has("*");
   const [location, materials, movements] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const defaultLocation = await tx.stockLocation.findFirst({
       where: { company_id: context.membership.company_id, is_default: true },
       select: { id: true, name: true },
     });
-    const balances = defaultLocation ? await tx.$queryRaw<Array<{ id: string; name: string; unit: string | null; quantity: string }>>`
+    const balances = defaultLocation ? await tx.$queryRaw<Array<{ id: string; name: string; unit: string | null; quantity: string; value_czk: string; valuation_complete: boolean }>>`
       SELECT m.id::text, m.name, m.unit,
-             COALESCE(SUM(CASE WHEN sml.direction = 'in' THEN sml.quantity ELSE -sml.quantity END), 0)::text AS quantity
+             COALESCE(SUM(CASE WHEN sml.direction = 'in' THEN sml.quantity ELSE -sml.quantity END), 0)::text AS quantity,
+             COALESCE(svb.value_on_hand_czk, 0)::text AS value_czk,
+             COALESCE(svb.is_complete, true) AS valuation_complete
       FROM materials m
       LEFT JOIN stock_movement_lines sml
         ON sml.company_id = m.company_id AND sml.material_id = m.id AND sml.location_id = ${defaultLocation.id}::uuid
+      LEFT JOIN stock_valuation_balances svb
+        ON svb.company_id = m.company_id AND svb.material_id = m.id AND svb.location_id = ${defaultLocation.id}::uuid
       WHERE m.company_id = ${context.membership.company_id}::uuid AND m.is_active = true
-      GROUP BY m.id, m.name, m.unit
+      GROUP BY m.id, m.name, m.unit, svb.value_on_hand_czk, svb.is_complete
       ORDER BY m.name
     ` : [];
     const recent = await tx.stockMovement.findMany({
@@ -63,7 +68,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <div className="purchase-document-list">
             {materials.map((material) => (
               <div className="purchase-document-row" key={material.id}>
-                <span><strong>{material.name}</strong><small>{material.unit || "Jednotka neuvedena"}</small></span>
+                <span><strong>{material.name}</strong><small>{material.unit || "Jednotka neuvedena"}{canViewCosts && <> · Ocenění: {material.valuation_complete ? Number(material.value_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Kč" : "neúplné"}</>}</small></span>
                 <span className="purchase-document-total">{Number(material.quantity).toLocaleString("cs-CZ", { maximumFractionDigits: 3 })} {material.unit || "ks"}</span>
                 <span className={"status-pill " + (Number(material.quantity) > 0 ? "worklog-approved" : "worklog-rejected")}>{Number(material.quantity) > 0 ? "Na skladě" : "Nulový stav"}</span>
               </div>
@@ -77,7 +82,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <div className="purchase-document-list">
             {movements.map((movement) => (
               <div className="purchase-document-row" key={movement.id}>
-                <span><strong>{LABELS[movement.movement_type] ?? movement.movement_type}</strong><small>{movement.lines.map((line) => line.material.name + (line.job ? " · " + line.job.job_number : "")).join(", ")} · {movement.author.user.name} · {new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague" }).format(movement.created_at)}</small></span>
+                <span><strong>{LABELS[movement.movement_type] ?? movement.movement_type}</strong><small>{movement.lines.map((line) => line.material.name + (line.job ? " · " + line.job.job_number : "") + (canViewCosts && line.cost_total_czk !== null ? " · " + Number(line.cost_total_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Kč" : "")).join(", ")} · {movement.author.user.name} · {new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague" }).format(movement.created_at)}</small></span>
                 <span className="purchase-document-total">{movement.lines.map((line) => (line.direction === "in" ? "+" : "−") + Number(line.quantity).toLocaleString("cs-CZ", { maximumFractionDigits: 3 }) + " " + (line.unit_snapshot || line.material.unit || "ks")).join(", ")}</span>
                 <span className="status-pill">{movement.lines.length} položek</span>
               </div>
