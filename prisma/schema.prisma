@@ -14,6 +14,12 @@ enum MembershipStatus {
   disabled
 }
 
+enum CustomerPortalIdentityStatus {
+  invited
+  active
+  disabled
+}
+
 enum CustomerType {
   person
   company
@@ -64,6 +70,8 @@ model Company {
   numberSequences NumberSequence[]
   customers       Customer[]
   auditLogs       AuditLog[]
+  portalIdentities CustomerPortalIdentity[]
+  portalTokens     CustomerPortalAccessToken[]
 
   @@map("companies")
 }
@@ -80,6 +88,7 @@ model User {
   created_at    DateTime     @default(now()) @db.Timestamptz(3)
   memberships   Membership[]
   auditLogs     AuditLog[]
+  portalIdentities CustomerPortalIdentity[]
 
   @@map("users")
 }
@@ -137,6 +146,7 @@ model Membership {
   fileAttachmentsCreated FileAttachment[] @relation("FileAttachmentCreator")
   billingExports      BillingExport[]
   syncOperations      SyncOperation[]
+  portalTokensCreated CustomerPortalAccessToken[] @relation("PortalTokenCreator")
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
@@ -168,10 +178,54 @@ model Customer {
   customerContacts  CustomerContact[]
   customerAddresses CustomerAddress[]
   jobs              Job[]
+  portalIdentities CustomerPortalIdentity[]
+  portalTokens     CustomerPortalAccessToken[]
 
   @@unique([company_id, id])
   @@index([company_id, name])
   @@map("customers")
+}
+
+
+model CustomerPortalIdentity {
+  id          String                       @id @default(uuid(7)) @db.Uuid
+  company_id  String                       @db.Uuid
+  customer_id String                       @db.Uuid
+  user_id     String                       @db.Uuid
+  status      CustomerPortalIdentityStatus @default(invited)
+  created_at  DateTime                     @default(now()) @db.Timestamptz(3)
+  updated_at  DateTime                     @updatedAt @db.Timestamptz(3)
+  company     Company                      @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  customer    Customer                     @relation(fields: [company_id, customer_id], references: [company_id, id], onDelete: Restrict)
+  user        User                         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([company_id, id])
+  @@unique([company_id, customer_id, user_id])
+  @@index([user_id, status])
+  @@index([company_id, customer_id, status])
+  @@map("customer_portal_identities")
+}
+
+model CustomerPortalAccessToken {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  company_id     String      @db.Uuid
+  customer_id    String      @db.Uuid
+  job_id         String?     @db.Uuid
+  token_hash     String      @unique @db.Char(64)
+  requested_email String     @db.VarChar(320)
+  expires_at     DateTime    @db.Timestamptz(3)
+  used_at        DateTime?   @db.Timestamptz(3)
+  revoked_at     DateTime?   @db.Timestamptz(3)
+  created_at     DateTime    @default(now()) @db.Timestamptz(3)
+  created_by     String      @db.Uuid
+  company        Company     @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  customer       Customer    @relation(fields: [company_id, customer_id], references: [company_id, id], onDelete: Restrict)
+  creator        Membership  @relation("PortalTokenCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@index([company_id, customer_id, created_at])
+  @@index([expires_at])
+  @@map("customer_portal_access_tokens")
 }
 
 model CustomerContact {
