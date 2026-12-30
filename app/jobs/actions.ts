@@ -291,3 +291,126 @@ export async function updateJob(formData: FormData) {
   revalidatePath("/jobs/" + id);
   redirect("/jobs/" + id + "?updated=1");
 }
+
+
+export async function assignWorker(formData: FormData) {
+  const context = await requirePermission("jobs.assign_workers");
+  const jobId = String(formData.get("job_id") ?? "");
+  const membershipId = String(formData.get("membership_id") ?? "");
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(jobId) || !uuidPattern.test(membershipId)) {
+    throw new Error("Vyberte platnou zakázku a pracovníka.");
+  }
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const job = await tx.job.findFirst({
+      where: {
+        id: jobId,
+        company_id: context.membership.company_id,
+        archived_at: null,
+        ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+      },
+      select: { id: true },
+    });
+    if (!job) throw new Error("Zakázka neexistuje nebo k ní nemáte přístup.");
+
+    const worker = await tx.membership.findFirst({
+      where: {
+        id: membershipId,
+        company_id: context.membership.company_id,
+        status: "active",
+      },
+      select: { id: true },
+    });
+    if (!worker) throw new Error("Pracovník nemá aktivní členství v této firmě.");
+
+    const existing = await tx.jobAssignment.findFirst({
+      where: {
+        company_id: context.membership.company_id,
+        job_id: jobId,
+        membership_id: membershipId,
+        valid_to: null,
+      },
+      select: { id: true },
+    });
+    if (existing) throw new Error("Pracovník už je k této zakázce přiřazen.");
+
+    const assignment = await tx.jobAssignment.create({
+      data: {
+        company_id: context.membership.company_id,
+        job_id: jobId,
+        membership_id: membershipId,
+      },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.worker_assigned",
+      entity: "job_assignment",
+      entityId: assignment.id,
+      data: { jobId, membershipId },
+    });
+  });
+
+  revalidatePath("/jobs/" + jobId);
+  redirect("/jobs/" + jobId + "?workers=updated");
+}
+
+export async function endWorkerAssignment(formData: FormData) {
+  const context = await requirePermission("jobs.assign_workers");
+  const jobId = String(formData.get("job_id") ?? "");
+  const assignmentId = String(formData.get("assignment_id") ?? "");
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(jobId) || !uuidPattern.test(assignmentId)) {
+    throw new Error("Neplatný požadavek na odebrání pracovníka.");
+  }
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const job = await tx.job.findFirst({
+      where: {
+        id: jobId,
+        company_id: context.membership.company_id,
+        archived_at: null,
+        ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+      },
+      select: { id: true },
+    });
+    if (!job) throw new Error("Zakázka neexistuje nebo k ní nemáte přístup.");
+
+    const assignment = await tx.jobAssignment.findFirst({
+      where: {
+        id: assignmentId,
+        company_id: context.membership.company_id,
+        job_id: jobId,
+        valid_to: null,
+      },
+      select: { id: true, membership_id: true },
+    });
+    if (!assignment) throw new Error("Aktivní přiřazení už neexistuje.");
+
+    const endedAt = new Date();
+    const updated = await tx.jobAssignment.updateMany({
+      where: {
+        id: assignment.id,
+        company_id: context.membership.company_id,
+        valid_to: null,
+      },
+      data: { valid_to: endedAt },
+    });
+    if (updated.count !== 1) throw new Error("Přiřazení bylo mezitím změněno.");
+
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.worker_unassigned",
+      entity: "job_assignment",
+      entityId: assignment.id,
+      data: { jobId, membershipId: assignment.membership_id, validTo: endedAt.toISOString() },
+    });
+  });
+
+  revalidatePath("/jobs/" + jobId);
+  redirect("/jobs/" + jobId + "?workers=updated");
+}
