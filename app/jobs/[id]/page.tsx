@@ -57,7 +57,7 @@ export default async function JobDetailPage({
       {query.status === "updated" && <p role="status">Stav zakázky byl změněn.</p>}
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
         <h2>Základní údaje</h2>
-        <p>Zákazník: <Link href="/customers/" + {job.customer_id}>{job.customer.name}</Link></p>
+        <p>Zákazník: <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link></p>
         <p>Stav: <strong>{STATUS_LABELS[job.status] ?? job.status}</strong></p>
         <p>Verze záznamu: {job.version}</p>
       </section>
