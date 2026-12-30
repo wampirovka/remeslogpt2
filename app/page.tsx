@@ -12,7 +12,7 @@ export default async function Page() {
       where: {
         company_id: membership.company_id,
         // bez oprávnění jobs.view_all jen přidělené zakázky
-        ...(permissions.has("jobs.view_all") ? {} : { jobAssignments: { some: { membership_id: membership.id, valid_to: null } } }),
+        ...(permissions.has("*") || permissions.has("jobs.view_all") ? {} : { jobAssignments: { some: { membership_id: membership.id, valid_to: null } } }),
       },
       include: { customer: true },
       orderBy: { job_number: "desc" },
