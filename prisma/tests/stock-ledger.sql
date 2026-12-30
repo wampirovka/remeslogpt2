@@ -9,7 +9,11 @@ DECLARE
   location uuid := '00000000-0000-0000-0000-000000000902';
   purchase uuid := '00000000-0000-0000-0000-000000000903';
   item uuid := '00000000-0000-0000-0000-000000000904';
+  material2 uuid := '00000000-0000-0000-0000-000000000920';
+  purchase2 uuid := '00000000-0000-0000-0000-000000000921';
+  item2 uuid := '00000000-0000-0000-0000-000000000922';
   movement uuid;
+  cost numeric;
   balance numeric;
 BEGIN
   INSERT INTO materials(id, company_id, name, unit)
@@ -76,6 +80,56 @@ BEGIN
   INTO balance FROM stock_movement_lines
   WHERE company_id = company AND material_id = material AND location_id = location;
   IF balance <> 4 THEN RAISE EXCEPTION 'Expected stock balance 4, got %', balance; END IF;
+
+  -- Vážený průměr: 5 ks za 100 Kč, spotřeba 2 ks = 40 Kč.
+  INSERT INTO materials(id, company_id, name, unit)
+  VALUES (material2, company, 'Oceňovaný materiál', 'ks');
+  INSERT INTO purchase_documents(id, company_id, supplier_name, total, created_by)
+  VALUES (purchase2, company, 'Dodavatel 2', 250, owner_membership);
+  INSERT INTO purchase_items(id, company_id, document_id, name, quantity, unit, unit_price, total, material_id)
+  VALUES (item2, company, purchase2, 'Oceňovaný materiál', 5, 'ks', 50, 250, material2);
+
+  movement := '00000000-0000-0000-0000-000000000923';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'receipt', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, purchase_item_id, direction, quantity, cost_total_czk)
+  VALUES ('00000000-0000-0000-0000-000000000924', company, movement, material2, location, item2, 'in', 5, 100);
+
+  movement := '00000000-0000-0000-0000-000000000925';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'consumption', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity)
+  VALUES ('00000000-0000-0000-0000-000000000926', company, movement, material2, location, job, 'out', 2);
+  SELECT cost_total_czk INTO cost FROM stock_movement_lines
+  WHERE company_id = company AND id = '00000000-0000-0000-0000-000000000926';
+  IF cost <> 40 THEN RAISE EXCEPTION 'Expected first consumption valuation 40 CZK, got %', cost; END IF;
+
+  -- Další příjem 5 ks za 150 Kč: průměr (60 + 150) / 8 = 26,25 Kč/ks.
+  INSERT INTO purchase_documents(id, company_id, supplier_name, total, created_by)
+  VALUES ('00000000-0000-0000-0000-000000000927', company, 'Dodavatel 3', 150, owner_membership);
+  INSERT INTO purchase_items(id, company_id, document_id, name, quantity, unit, unit_price, total, material_id)
+  VALUES ('00000000-0000-0000-0000-000000000928', company, '00000000-0000-0000-0000-000000000927', 'Oceňovaný materiál', 5, 'ks', 30, 150, material2);
+  movement := '00000000-0000-0000-0000-000000000929';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'receipt', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, purchase_item_id, direction, quantity, cost_total_czk)
+  VALUES ('00000000-0000-0000-0000-000000000930', company, movement, material2, location, '00000000-0000-0000-0000-000000000928', 'in', 5, 150);
+
+  movement := '00000000-0000-0000-0000-000000000931';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'consumption', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity)
+  VALUES ('00000000-0000-0000-0000-000000000932', company, movement, material2, location, job, 'out', 2);
+  SELECT cost_total_czk INTO cost FROM stock_movement_lines
+  WHERE company_id = company AND id = '00000000-0000-0000-0000-000000000932';
+  IF cost <> 52.50 THEN RAISE EXCEPTION 'Expected weighted-average consumption 52.50 CZK, got %', cost; END IF;
+
+  SELECT quantity_on_hand, value_on_hand_czk INTO balance, cost
+  FROM stock_valuation_balances
+  WHERE company_id = company AND material_id = material2 AND location_id = location;
+  IF balance <> 6 OR cost <> 157.50 THEN
+    RAISE EXCEPTION 'Expected remaining stock 6 pcs / 157.50 CZK, got % / %', balance, cost;
+  END IF;
 
   BEGIN
     UPDATE stock_movements SET note = 'tampered' WHERE company_id = company AND id = movement;
