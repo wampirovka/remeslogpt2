@@ -12,9 +12,14 @@ RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   origin stock_movement_lines%ROWTYPE;
   origin_kind "StockMovementType";
+  movement_kind "StockMovementType";
   returned_quantity numeric;
   returned_cost numeric;
 BEGIN
+  SELECT movement_type INTO movement_kind
+  FROM stock_movements
+  WHERE company_id = NEW.company_id AND id = NEW.movement_id;
+  IF movement_kind <> 'return' THEN RETURN NEW; END IF;
   IF NEW.reverses_line_id IS NULL THEN
     RAISE EXCEPTION 'A job material return must reference its original consumption line.' USING ERRCODE = '23514';
   END IF;
@@ -60,12 +65,7 @@ END;
 $$;
 CREATE TRIGGER stock_movement_line_return_cost_trg
 BEFORE INSERT ON stock_movement_lines
-FOR EACH ROW
-WHEN (NEW.reverses_line_id IS NOT NULL OR EXISTS (
-  SELECT 1 FROM stock_movements sm
-  WHERE sm.company_id = NEW.company_id AND sm.id = NEW.movement_id AND sm.movement_type = 'return'
-))
-EXECUTE FUNCTION prepare_linked_stock_return();
+FOR EACH ROW EXECUTE FUNCTION prepare_linked_stock_return();
 
 CREATE OR REPLACE FUNCTION apply_stock_weighted_average()
 RETURNS trigger
