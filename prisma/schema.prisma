@@ -95,6 +95,7 @@ model Company {
   stockMovements   StockMovement[]
   laborCostRates  LaborCostRate[]
   jobCostPlans    JobCostPlan[]
+  jobDirectCosts  JobDirectCost[]
 
   @@map("companies")
 }
@@ -176,6 +177,8 @@ model Membership {
   jobCostPlansCreated JobCostPlan[] @relation("JobCostPlanCreator")
   jobCostPlanVersionsCreated JobCostPlanVersion[] @relation("JobCostPlanVersionCreator")
   jobCostPlanVersionsPublished JobCostPlanVersion[] @relation("JobCostPlanVersionPublisher")
+  jobDirectCostsCreated JobDirectCost[] @relation("JobDirectCostCreator")
+  jobDirectCostsVoided JobDirectCost[] @relation("JobDirectCostVoider")
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
@@ -570,6 +573,34 @@ model StockMovementLine {
   @@map("stock_movement_lines")
 }
 
+
+
+model JobDirectCost {
+  id                  String                @id @default(uuid(7)) @db.Uuid
+  company_id          String                @db.Uuid
+  job_id              String                @db.Uuid
+  category            String                @db.VarChar(32)
+  description         String                @db.VarChar(500)
+  occurred_on         DateTime              @db.Date
+  amount_czk          Decimal               @db.Decimal(14, 2)
+  supplier_name       String?               @db.VarChar(200)
+  note                String?               @db.VarChar(2000)
+  source_type         String                @default("manual") @db.VarChar(32)
+  source_allocation_id String?              @db.Uuid
+  created_by          String                @db.Uuid
+  created_at          DateTime              @default(now()) @db.Timestamptz(3)
+  voided_at           DateTime?             @db.Timestamptz(3)
+  voided_by           String?               @db.Uuid
+  void_reason         String?               @db.VarChar(900)
+  job                 Job                   @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
+  sourceAllocation    PurchaseItemAllocation? @relation(fields: [company_id, source_allocation_id], references: [company_id, id], onDelete: Restrict)
+  creator             Membership            @relation("JobDirectCostCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  voider              Membership?           @relation("JobDirectCostVoider", fields: [company_id, voided_by], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@index([company_id, job_id, occurred_on])
+  @@map("job_direct_costs")
+}
 
 model JobCostPlan {
   id         String               @id @db.Uuid
