@@ -209,3 +209,85 @@ export async function changeJobStatus(formData: FormData) {
   revalidatePath("/jobs/" + id);
   redirect("/jobs/" + id + "?status=updated");
 }
+
+
+export async function updateJob(formData: FormData) {
+  const context = await requirePermission("jobs.update");
+  const id = String(formData.get("id") ?? "");
+  const version = Number(formData.get("version"));
+  const title = String(formData.get("title") ?? "").trim();
+  const siteAddressIdValue = String(formData.get("site_address_id") ?? "").trim();
+  const siteAddressId = siteAddressIdValue || null;
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+      || !Number.isInteger(version) || version < 1) {
+    throw new Error("Neplatný požadavek na úpravu zakázky.");
+  }
+  if (!title || title.length > 200) {
+    throw new Error("Název zakázky musí mít 1 až 200 znaků.");
+  }
+  if (siteAddressId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(siteAddressId)) {
+    throw new Error("Vyberte platnou realizační adresu.");
+  }
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const where = {
+      id,
+      company_id: context.membership.company_id,
+      archived_at: null,
+      ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+    };
+    const job = await tx.job.findFirst({ where });
+    if (!job) throw new Error("Zakázka neexistuje nebo k ní nemáte přístup.");
+    if (job.version !== version) throw new Error("Zakázka byla mezitím změněna. Obnovte stránku.");
+
+    const siteAddress = siteAddressId
+      ? await tx.customerAddress.findFirst({
+          where: {
+            id: siteAddressId,
+            company_id: context.membership.company_id,
+            customer_id: job.customer_id,
+            type: "site",
+          },
+        })
+      : null;
+    if (siteAddressId && !siteAddress) {
+      throw new Error("Realizační adresa nepatří zákazníkovi této zakázky.");
+    }
+
+    const updated = await tx.job.updateMany({
+      where: { ...where, version },
+      data: {
+        title,
+        site_address_id: siteAddress?.id ?? null,
+        site_address_snapshot: siteAddress ? {
+          id: siteAddress.id,
+          type: siteAddress.type,
+          street: siteAddress.street,
+          city: siteAddress.city,
+          zip: siteAddress.zip,
+          country: siteAddress.country,
+        } : null,
+        version: { increment: 1 },
+      },
+    });
+    if (updated.count !== 1) throw new Error("Zakázka byla mezitím změněna. Obnovte stránku.");
+
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.updated",
+      entity: "job",
+      entityId: id,
+      data: {
+        previousVersion: version,
+        changedFields: ["title", "site_address_id", "site_address_snapshot"],
+      },
+    });
+  });
+
+  revalidatePath("/");
+  revalidatePath("/jobs/" + id);
+  redirect("/jobs/" + id + "?updated=1");
+}
