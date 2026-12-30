@@ -34,6 +34,17 @@ BEGIN
     RAISE EXCEPTION 'Published plan version unexpectedly changed';
   EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
   END;
+
+  INSERT INTO job_cost_plan_versions(id,company_id,plan_id,version_number,created_by)
+  VALUES('00000000-0000-0000-0000-000000000997',company,plan,2,owner_membership);
+
+  BEGIN
+    UPDATE job_cost_plan_items
+    SET version_id='00000000-0000-0000-0000-000000000997'
+    WHERE company_id=company AND id=item;
+    RAISE EXCEPTION 'Published plan item unexpectedly moved to a draft';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
 END
 $cost_plan$;
 ROLLBACK;
