@@ -1,0 +1,67 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requirePermission } from "../../lib/session";
+import { withContext } from "../../lib/db";
+import { recordAuditEvent } from "../../lib/audit";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function createDiaryEntry(formData: FormData) {
+  const context = await requirePermission("jobs.diary.create");
+  const jobId = String(formData.get("job_id") ?? "");
+  const text = String(formData.get("text") ?? "").trim();
+  const occurredAtValue = String(formData.get("occurred_at") ?? "").trim();
+
+  if (!UUID.test(jobId)) throw new Error("Neplatná zakázka.");
+  if (!text || text.length > 10000) throw new Error("Zápis musí mít 1 až 10 000 znaků.");
+  const occurredAt = occurredAtValue ? new Date(occurredAtValue) : new Date();
+  if (Number.isNaN(occurredAt.getTime())) throw new Error("Neplatné datum zápisu.");
+  if (occurredAt.getTime() > Date.now() + 5 * 60 * 1000) throw new Error("Datum zápisu nemůže být v budoucnosti.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const job = await tx.job.findFirst({
+      where: {
+        id: jobId,
+        company_id: context.membership.company_id,
+        archived_at: null,
+        ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+      },
+      select: { id: true },
+    });
+    if (!job) throw new Error("Zakázka neexistuje nebo k ní nemáte přístup.");
+
+    const entryId = randomUUID();
+    await tx.diaryEntry.create({
+      data: {
+        id: entryId,
+        company_id: context.membership.company_id,
+        job_id: jobId,
+        author_id: context.membership.id,
+        occurred_at: occurredAt,
+        diaryEntryRevisions: {
+          create: {
+            company_id: context.membership.company_id,
+            revision: 1,
+            text,
+            edited_by: context.membership.id,
+          },
+        },
+      },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.diary_entry_created",
+      entity: "diary_entry",
+      entityId: entryId,
+      data: { jobId, revision: 1, occurredAt: occurredAt.toISOString() },
+    });
+  });
+
+  revalidatePath("/jobs/" + jobId);
+  redirect("/jobs/" + jobId + "?diary=created");
+}
