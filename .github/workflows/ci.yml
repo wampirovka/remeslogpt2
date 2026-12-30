@@ -76,6 +76,9 @@ jobs:
       - name: Verify direct job cost invariants
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/job-direct-costs.sql
 
+      - name: Verify offer invariants
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/offers.sql
+
       - name: Validate Prisma schema
         run: npx prisma validate
 
