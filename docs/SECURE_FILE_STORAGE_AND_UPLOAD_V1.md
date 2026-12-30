@@ -154,7 +154,7 @@ Kód může zůstat provider-agnostic, ale první adaptér potřebuje znát cíl
 Dokud není známé cílové prostředí, nevybírat konkrétního dodavatele ani nevymýšlet lokální disk jako produkční řešení.
 
 
-## 9. Databázový základ – implementováno v migraci 0012
+## 10. Databázový základ – implementováno v migraci 0012
 
 Větev nyní obsahuje migraci `0012_secure_file_metadata` a odpovídající změnu Prisma modelu.
 
