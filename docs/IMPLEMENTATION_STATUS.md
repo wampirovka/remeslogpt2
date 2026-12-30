@@ -2,14 +2,14 @@
 
 ## Ověřený stav CI
 
-Poslední kompletní běh CI:
-https://github.com/wampirovka/remeslogpt2/actions/runs/52648624007
+Poslední kompletní běh ověřující zákazníky a zakázky:
+https://github.com/wampirovka/remeslogpt2/actions/runs/52650140913
 
 Výsledek: SUCCESS.
 
 V čisté PostgreSQL 16 databázi automaticky prošlo:
 1. `npm ci`
-2. všech šest migrací od `0001_init` po `0006_protect_membership_and_permissions`,
+2. všech sedm migrací od `0001_init` po `0007_permission_catalog`,
 3. vývojový seed,
 4. bezpečnostní SQL invarianty,
 5. `prisma validate`,
@@ -30,11 +30,18 @@ To je první ověřený běh od databázové migrace až po produkční build. P
 - Auditní helper zapisuje událost přes stejnou Prisma transakci jako doménovou změnu.
 - CI ověřuje migrace, seed, tenant/RLS a DB privilege invarianty, Prisma, TypeScript a produkční build.
 
-## Co aplikace zatím není
+## Aktuální funkční rozsah
 
-Repozitář je stále technický základ, ne hotová provozní aplikace. Aktuální UI tvoří přihlášení, výběr firmy a jednoduchý seznam zakázek. Neexistují zatím kompletní obrazovky ani CRUD workflow pro zákazníky, zakázky, deník, pracovní výkazy, nákupy, fakturaci, zákaznický portál, offline synchronizaci ani platformní administraci.
+- Přihlášení a výběr aktivní firmy.
+- Přehled zakázek s omezením podle členství/přiřazení.
+- Zákazníci: seznam, založení, detail, editace a archivace.
+- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, počáteční historie stavu a audit.
+- Číselná řada zakázek se atomicky srovnává i s existujícími/importovanými čísly.
+- Zákaznické a zakázkové operace používají server-side oprávnění a tenant transakční kontext.
 
-Zelený build potvrzuje technickou konzistenci aktuálního základu, nikoliv úplnost produktu nebo bezpečnostní audit celé budoucí aplikace.
+Stále nejde o hotovou provozní aplikaci. Chybí například editace/detail zakázky, kontaktní osoby a adresy zákazníků, plánování, deník, pracovní výkazy, nákupy, sklad, nabídky, skutečná fakturace, zákaznický portál, offline synchronizace a platformní administrace.
+
+Zelený build potvrzuje technickou konzistenci ověřeného commitu, nikoliv úplnost produktu nebo bezpečnostní audit celé budoucí aplikace.
 
 ## Záměrně otevřená technická otázka
 
@@ -45,7 +52,7 @@ Migrace 0006 odebrala webové DB roli přímý zápis do `memberships` a `role_p
 1. Připravit automatické integrační testy autorizace: OWNER, ADMIN, MANAGER, EMPLOYEE, vlastní/legacy role, neaktivní členství a cross-tenant přístup.
 2. Dokončit centrální server-side autorizační konvence pro route handlers a server actions; nové endpointy bez guardu nepřidávat.
 3. Připravit bezpečný provisioning mechanismus pro členství a změny rolí včetně ochrany posledního OWNER.
-4. Teprve potom rozšiřovat zákazníky a zakázky do plnohodnotných CRUD workflow.
+4. Navázat na zákazníky a zakázky kontaktními osobami, adresami, detailem zakázky a jejími změnami stavu.
 5. Větší změny cílového databázového modelu (finance, fakturace, zákaznický portál, nabídky a skladové pohyby) provádět až po samostatném schválení návrhu.
 
 Veškerá práce zůstává na větvi `architecture/database-v2`. Větev `main` nebyla změněna.
@@ -65,3 +72,16 @@ Na pracovní větvi přibyl první kompletní vertikální řez aplikace:
 Podrobnosti a hranice první verze: [CUSTOMER_MODULE_V1.md](./CUSTOMER_MODULE_V1.md).
 
 CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, TypeScript a produkční build. Finální CI běh zahrnující poslední úpravy navigace a zobrazení formuláře je stále ve frontě/běhu; výsledek se zaznamená po dokončení.
+
+
+## Nový funkční modul: zakládání zakázek
+
+- Formulář nové zakázky navázaný na aktivního zákazníka.
+- Automatické číslování ve formátu rok-pořadí.
+- Atomická alokace čísla v databázové transakci; číselná řada se srovná i s existujícími/importovanými zakázkami.
+- Vytvoření snapshotu zákazníka.
+- Založení počáteční historie stavu `inquiry`.
+- Auditní událost `job.created` ve stejné transakci.
+- Permission codes pro zákazníky a zakázky jsou zavedeny migrací `0007_permission_catalog`.
+
+Kód zakládání zakázky prošel Prisma validací, TypeScriptem a produkčním buildem v běhu CI `52650140913`. Samostatný SQL regresní test číselné řady a poslední rozšíření bezpečnostních invariantů jsou přidané do CI a jejich běh se ověřuje.
