@@ -225,3 +225,69 @@ export async function recordJobStockMovement(formData: FormData) {
   revalidatePath("/jobs/" + jobId);
   redirect("/jobs/" + jobId + "?stock=updated");
 }
+
+
+export async function createStockAdjustment(formData: FormData) {
+  const context = await requirePermission("stock.adjust");
+  const materialId = String(formData.get("material_id") ?? "");
+  const adjustmentType = String(formData.get("adjustment_type") ?? "");
+  const quantityValue = String(formData.get("quantity") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  const costTotalCzk = adjustmentType === "adjustment_in"
+    ? optionalCzkCost(String(formData.get("cost_total_czk") ?? ""))
+    : null;
+
+  if (!UUID.test(materialId)) throw new Error("Vyberte platný materiál.");
+  if (adjustmentType !== "adjustment_in" && adjustmentType !== "adjustment_out") {
+    throw new Error("Vyberte příjem nebo výdej při inventurní korekci.");
+  }
+  if (!reason || reason.length < 5 || reason.length > 900) {
+    throw new Error("Důvod korekce musí mít 5 až 900 znaků.");
+  }
+  const quantityScaled = fixedToScaled(quantityValue, 3);
+  if (quantityScaled <= BigInt(0)) throw new Error("Množství musí být větší než nula.");
+
+  const movementId = randomUUID();
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const material = await tx.material.findFirst({
+      where: { id: materialId, company_id: context.membership.company_id, is_active: true },
+      select: { id: true, unit: true, name: true },
+    });
+    if (!material) throw new Error("Materiál neexistuje nebo je neaktivní.");
+    const locationId = await ensureDefaultLocation(tx, context.membership.company_id);
+    await tx.stockMovement.create({
+      data: {
+        id: movementId,
+        company_id: context.membership.company_id,
+        movement_type: adjustmentType,
+        created_by: context.membership.id,
+        note: reason,
+        lines: { create: [{
+          id: randomUUID(),
+          material_id: material.id,
+          location_id: locationId,
+          direction: adjustmentType === "adjustment_in" ? "in" : "out",
+          quantity: scaledToString(quantityScaled, 3),
+          unit_snapshot: material.unit,
+          ...(adjustmentType === "adjustment_in" ? { cost_total_czk: costTotalCzk } : {}),
+        }] },
+      },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: adjustmentType === "adjustment_in" ? "stock.inventory_adjustment_in" : "stock.inventory_adjustment_out",
+      entity: "stock_movement",
+      entityId: movementId,
+      data: {
+        materialId: material.id,
+        materialName: material.name,
+        quantity: scaledToString(quantityScaled, 3),
+        reason,
+        costTotalCzk,
+      },
+    });
+  });
+  revalidatePath("/stock");
+  redirect("/stock?adjusted=1");
+}
