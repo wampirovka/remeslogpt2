@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "../../lib/session";
 import { withContext } from "../../lib/db";
 import { recordAuditEvent } from "../../lib/audit";
-import { withContext } from "../../lib/db";
 
 export async function createCustomer(formData: FormData) {
   const context = await requirePermission("customers.create");
