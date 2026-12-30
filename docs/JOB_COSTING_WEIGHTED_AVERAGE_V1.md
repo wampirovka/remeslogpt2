@@ -46,9 +46,18 @@ The job-cost view groups immutable source entries by job and category:
 
 It must show quantity/hours, unit, source reference, cost basis, valuation completeness and the time of calculation. Estimate, actual cost, customer billing and cash/tax evidence remain separate figures.
 
-## Implementation stages
+## Implementation status
 
-1. Add cost-basis and valuation metadata to stock movements; test weighted-average receipts, partial receipts, consumption snapshots, returns, adjustments, concurrency and unvalued stock.
+### Implemented: material valuation foundation
+- `stock_movement_lines.cost_total_czk` stores an immutable CZK value snapshot.
+- `stock_valuation_balances` is a tenant-scoped projection maintained by a database trigger; the web role can read it but cannot write it directly.
+- A receipt form accepts an optional explicit total internal valuation in CZK for the received quantity. Blank means unvalued stock.
+- Consumption and stock-out adjustments use the current moving weighted average when the balance is complete. Returns use the current average only when a positive, complete balance exists.
+- Legacy stock is marked incomplete because historical purchase data does not establish a reliable CZK cost.
+- SQL regression tests cover a two-receipt weighted-average calculation and consumption snapshots.
+
+### Remaining stages
+1. Add controlled stock adjustments and a workflow for resolving unvalued legacy stock without rewriting history.
 2. Add company/worker hourly-rate configuration and immutable approved-worklog cost snapshots; test effective dates and corrections.
 3. Add a permission-filtered job-cost overview and compare estimate vs actual when estimate models are implemented.
 4. Later connect job-cost outputs to billing suggestions. Never automatically turn a job-cost entry into an invoice or financial movement.
