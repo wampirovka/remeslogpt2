@@ -233,6 +233,7 @@ export default async function JobDetailPage({
           <div className="job-material-row"><strong>Schválená práce ({Math.floor(Number(jobCostSummary.approved_minutes) / 60)} h {String(Number(jobCostSummary.approved_minutes) % 60).padStart(2, "0")} min)</strong><strong>{Number(jobCostSummary.labor_cost_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
           <div className="job-material-row"><strong>Celkem oceněno</strong><strong>{(Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk)).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
         </div>
+        <p>Vratky materiálu zatím nejsou započtené do nákladů zakázky, protože nejsou propojené s původním výdejem.</p>
         {(Number(jobCostSummary.unvalued_material_lines) > 0 || Number(jobCostSummary.unvalued_work_logs) > 0) && <p role="status">Pozor: {Number(jobCostSummary.unvalued_material_lines)} skladových pohybů a {Number(jobCostSummary.unvalued_work_logs)} schválených výkazů nemá úplné ocenění. Zobrazený součet je proto neúplný. Vratky zatím nejsou propojené s původním výdejem a do oceněné spotřeby se proto nezapočítávají.</p>}
       </section>}
 
