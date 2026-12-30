@@ -204,6 +204,10 @@ export default async function JobDetailPage({
     if(row.item_id) group.items.push(row);
     return groups;
   },[]);
+  const latestPublishedPlan = costPlanGroups.find((version)=>version.status==="published");
+  const plannedCost = latestPublishedPlan?.version_total_czk === null || latestPublishedPlan?.version_total_czk === undefined ? null : Number(latestPublishedPlan.version_total_czk);
+  const actualCost = jobCostSummary ? Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk) : null;
+  const actualCostComplete = !!jobCostSummary && Number(jobCostSummary.unvalued_material_lines)===0 && Number(jobCostSummary.unvalued_work_logs)===0 && Number(jobCostSummary.unlinked_returns)===0;
   const query = await searchParams;
   const canChangeStatus = context.permissions.has("*") || context.permissions.has("jobs.change_status");
   const canUpdate = context.permissions.has("*") || context.permissions.has("jobs.update");
@@ -260,6 +264,14 @@ export default async function JobDetailPage({
           <p><strong>Celkem verze: {Number(version.version_total_czk ?? 0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong></p>
           {index === 0 && version.status === "draft" && canManageCostPlan && <form action={publishJobCostPlan} className="purchase-form-grid"><input type="hidden" name="job_id" value={id}/><label className="purchase-form-wide">Důvod publikace<input name="reason" required minLength={5} maxLength={900} placeholder="Např. schválený interní rozpočet" /></label><button type="submit">Publikovat a uzamknout verzi</button></form>}
         </div>)}
+        {latestPublishedPlan && <div className="purchase-document-row">
+          <span><strong>Poslední publikovaný plán</strong><small>Verze {latestPublishedPlan.version_number}</small></span>
+          <strong className="purchase-document-total">{Number(latestPublishedPlan.version_total_czk ?? 0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong>
+        </div>}
+        {latestPublishedPlan && canViewInternalCosts && jobCostSummary && <div className="purchase-document-row">
+          <span><strong>Plán vs. skutečné náklady</strong><small>{actualCostComplete ? "Ocenění skutečných nákladů je podle evidovaných skladových a pracovních záznamů úplné." : "Porovnání je pouze orientační, skutečné náklady nejsou úplné."}</small></span>
+          <strong className="purchase-document-total">{actualCostComplete ? (actualCost!-plannedCost!).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" Kč" : "Nelze spolehlivě vyhodnotit"}</strong>
+        </div>}
         {canManageCostPlan && <form action={saveJobCostPlanItem} className="purchase-form-grid"><input type="hidden" name="job_id" value={id}/><h3 className="purchase-form-wide">Přidat položku do konceptu</h3><label>Kategorie<select name="category"><option value="material">Materiál</option><option value="labor">Práce</option><option value="subcontract">Subdodávka</option><option value="transport">Doprava</option><option value="other">Ostatní</option></select></label><label>Popis<input name="description" required maxLength={500}/></label><label>Množství<input name="quantity" required inputMode="decimal" placeholder="1.000"/></label><label>Jednotka<input name="unit" maxLength={20}/></label><label>Plánovaný náklad / jednotku (CZK)<input name="unit_cost_czk" required inputMode="decimal" placeholder="0.00"/></label><button type="submit">Uložit položku rozpočtu</button></form>}
       </section> }
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
@@ -322,7 +334,7 @@ export default async function JobDetailPage({
           <div className="job-material-row"><strong>Schválená práce ({Math.floor(Number(jobCostSummary.approved_minutes) / 60)} h {String(Number(jobCostSummary.approved_minutes) % 60).padStart(2, "0")} min)</strong><strong>{Number(jobCostSummary.labor_cost_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
           <div className="job-material-row"><strong>Celkem oceněno</strong><strong>{(Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk)).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
         </div>
-        <p>Vratky materiálu zatím nejsou započtené do nákladů zakázky, protože nejsou propojené s původním výdejem.</p>
+        <p>Propojené vratky snižují skutečný náklad materiálu. Starší vratky bez vazby na původní výdej jsou označené jako neúplné a nelze je bezpečně započítat.</p>
         {(Number(jobCostSummary.unvalued_material_lines) > 0 || Number(jobCostSummary.unvalued_work_logs) > 0 || Number(jobCostSummary.unlinked_returns) > 0) && <p role="status">Pozor: {Number(jobCostSummary.unvalued_material_lines)} skladových pohybů, {Number(jobCostSummary.unvalued_work_logs)} schválených výkazů nemá úplné ocenění a {Number(jobCostSummary.unlinked_returns)} starších vratek nemá vazbu na původní výdej. Zobrazený součet proto může být neúplný.</p>}
       </section>}
 
