@@ -46,6 +46,19 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must not physically delete customer contacts';
   END IF;
 
+  IF NOT has_table_privilege('remeslo_web', 'customer_portal_identities', 'SELECT')
+     OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'DELETE') THEN
+    RAISE EXCEPTION 'Portal identities must be read-only for the web role until audited write operations exist';
+  END IF;
+  IF NOT has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'SELECT')
+     OR has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'DELETE') THEN
+    RAISE EXCEPTION 'Portal access tokens must be read-only for the web role until atomic token operations exist';
+  END IF;
+
   IF has_table_privilege('remeslo_web', 'audit_logs', 'UPDATE')
      OR has_table_privilege('remeslo_web', 'audit_logs', 'DELETE')
      OR has_table_privilege('remeslo_web', 'audit_logs', 'TRUNCATE') THEN
@@ -55,7 +68,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
