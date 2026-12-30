@@ -18,7 +18,11 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'stock.consume')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'stock.receive')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.cost_plan.view')
-     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.cost_plan.manage') THEN
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.cost_plan.manage')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.view')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.create')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.manage')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.publish') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
   END IF;
 
