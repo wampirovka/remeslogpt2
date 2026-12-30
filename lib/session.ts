@@ -41,8 +41,21 @@ export class AuthorizationError extends Error {
   }
 }
 
+const OWNER_ONLY_PERMISSIONS = new Set([
+  "company.transfer_ownership",
+  "company.delete",
+  "company.close_permanently",
+  "company.remove_last_owner",
+]);
+
 export async function requirePermission(permission: string) {
   const context = await requireMembership();
+  const roleKey = context.membership.role.system_key;
+
+  // Wildcard OWNER/ADMIN nesmí obejít operace vyhrazené výhradně vlastníkovi.
+  if (OWNER_ONLY_PERMISSIONS.has(permission) && roleKey !== "OWNER") {
+    throw new AuthorizationError();
+  }
   if (!context.permissions.has("*") && !context.permissions.has(permission)) {
     throw new AuthorizationError();
   }
