@@ -22,7 +22,8 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.view')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.create')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.manage')
-     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.publish') THEN
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'offers.publish')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'customers.portal.manage') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
   END IF;
 
@@ -156,6 +157,12 @@ BEGIN
      OR NOT has_function_privilege('remeslo_app', 'portal_decide_offer(uuid,uuid,"OfferDecisionType",character varying)', 'EXECUTE')
      OR has_function_privilege('remeslo_app', 'portal_decide_offer(uuid,"OfferDecisionType",character varying)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Portal role must use scoped offer functions and must not execute the unbound decision overload';
+  END IF;
+
+  IF NOT has_function_privilege('remeslo_app', 'portal_create_access_token(uuid,character varying,character,timestamp with time zone)', 'EXECUTE')
+     OR NOT has_function_privilege('remeslo_app', 'portal_redeem_access_token(character)', 'EXECUTE')
+     OR NOT has_function_privilege('remeslo_app', 'portal_customer_overview()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Portal invitation and overview entry points must be executable by the application role';
   END IF;
 END $$;
 
