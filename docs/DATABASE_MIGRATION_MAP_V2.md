@@ -174,3 +174,22 @@ Další krok po schválení mapy: navrhnout konkrétní cílové Prisma modely, 
 - Existující role se automaticky nepovyšují podle zobrazovaného názvu; po migraci zůstávají NULL, dokud neproběhne bezpečné přiřazení.
 - Aplikační DB role nesmí měnit ani vkládat `system_key`; může pracovat pouze se zobrazovaným názvem. Systémové role nastavuje důvěryhodný provisioning/seed proces.
 - Migrace je dopředná a nemění žádnou předchozí migraci.
+
+
+## Dopředné migrace 0005–0007
+
+### 0005 – append-only audit
+- Odebere aplikační roli UPDATE, DELETE a TRUNCATE nad `audit_logs`.
+- Přidá databázové triggery blokující UPDATE, DELETE a TRUNCATE i při nechtěném udělení práv.
+- Audit zůstává čitelný a aplikace může pouze přidávat nové události.
+
+### 0006 – ochrana členství a oprávnění
+- Aplikační role má nad `memberships` a `role_permissions` pouze SELECT.
+- Změny členství a mapování oprávnění musí probíhat přes důvěryhodný provisioning mechanismus.
+- Záměrně se nevrací plošná práva webové aplikaci; jinak by chyba v endpointu mohla povýšit uživatele nebo přidat oprávnění.
+
+### 0007 – katalog aplikačních oprávnění
+- Vloží stabilní permission codes pro zákazníky a zakázky: `customers.view/create/update/archive`, `jobs.create/update/change_status/view_all`.
+- Migrace je idempotentní přes `ON CONFLICT DO NOTHING`.
+- Webová DB role může katalog číst, nikoli měnit.
+- CI kontroluje přítomnost základních kódů a práva aplikační role.
