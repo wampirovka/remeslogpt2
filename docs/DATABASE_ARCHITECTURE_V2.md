@@ -307,3 +307,18 @@ Výchozí architektonické předpoklady pro další návrh:
 ## 17. Další technický krok
 
 Po kontrole tohoto návrhu připravit konkrétní cílové Prisma schéma a rozdělení na bezpečné, navazující migrace. Před implementací schématu provést mapování současných modelů na cílové entity a určit, které tabulky se rozšíří, které zůstanou a které budou nahrazeny. Následně doplnit integrační testy tenant izolace, oprávnění a účetních/skladových invariantů.
+
+
+## 18. Rozšíření o daňovou evidenci a administrátorské opravy
+
+Finanční doména je dále rozpracována v dokumentu [SUKFAK_FINANCE_INTEGRATION_AND_ADMIN_EDITS.md](./SUKFAK_FINANCE_INTEGRATION_AND_ADMIN_EDITS.md). Tento dokument je součástí cílové architektury a rozšiřuje původní část 8.
+
+Cílový rozsah zahrnuje nejen vydané faktury, ale také přijaté doklady, příjmové a výdajové pokladní doklady, bankovní účty a transakce, párování, příjmy/výdaje, kategorie daňové evidence, období, přílohy, nastavení fakturace, zákazníky/dodavatele a účetní exporty. Jednotná tabulka dokladů zůstává doporučeným základem, s přísnou validací podle typu. Platby, jejich alokace, pokladní pohyby a daňové záznamy jsou samostatné, ale propojené entity.
+
+### Oprávnění OWNER a ADMIN
+
+Majitel a firemní administrátor mohou zobrazit a upravit libovolný záznam své firmy bez ohledu na autora nebo přiřazení k zakázce. Toto oprávnění nesmí překročit tenant hranici.
+
+U běžných provozních záznamů se změna uloží s auditní stopou a podle důležitosti s revizí. U schválených, účetních, platebních a skladových záznamů má OWNER/ADMIN právo chybu napravit přes řízenou opravu, storno, novou revizi nebo opravný doklad. Původní stav a historie zůstávají dohledatelné. Žádná privilegovaná oprava nesmí proběhnout beze stopy.
+
+Auditní události jsou append-only a nemohou být přepisovány ani mazány běžnými uživateli nebo firemním administrátorem. Platformní administrace je oddělená od firemních rolí.
