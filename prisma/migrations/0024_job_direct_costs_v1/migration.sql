@@ -18,6 +18,8 @@ CREATE TABLE job_direct_costs (
   voided_by uuid,
   void_reason varchar(900),
   CONSTRAINT job_direct_costs_company_id_id_uq UNIQUE (company_id,id),
+  CONSTRAINT job_direct_costs_company_fk FOREIGN KEY (company_id)
+    REFERENCES companies(id) ON DELETE RESTRICT,
   CONSTRAINT job_direct_costs_job_fk FOREIGN KEY (company_id,job_id)
     REFERENCES jobs(company_id,id) ON DELETE RESTRICT,
   CONSTRAINT job_direct_costs_creator_fk FOREIGN KEY (company_id,created_by)
