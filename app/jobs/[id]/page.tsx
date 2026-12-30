@@ -205,6 +205,30 @@ export default async function JobDetailPage({
     return groups;
   },[]);
   const latestPublishedPlan = costPlanGroups.find((version)=>version.status==="published");
+  const categoryComparison = latestPublishedPlan && canViewInternalCosts ? await withContext(context.user.id, context.membership.company_id, async (tx) => tx.$queryRaw<Array<{category:string;planned_czk:string;actual_czk:string|null}>>`
+    WITH planned AS (
+      SELECT category, SUM(quantity * unit_cost_czk)::numeric(14,2) AS amount
+      FROM job_cost_plan_items
+      WHERE company_id=${context.membership.company_id}::uuid AND version_id=${latestPublishedPlan.version_id}::uuid
+      GROUP BY category
+    ), actual AS (
+      SELECT 'material'::text AS category,
+        SUM(CASE WHEN sm.movement_type='return' THEN -sml.cost_total_czk ELSE sml.cost_total_czk END)::numeric(14,2) AS amount
+      FROM stock_movement_lines sml
+      JOIN stock_movements sm ON sm.company_id=sml.company_id AND sm.id=sml.movement_id
+      WHERE sml.company_id=${context.membership.company_id}::uuid AND sml.job_id=${id}::uuid
+        AND sm.movement_type IN ('consumption','return') AND sml.cost_total_czk IS NOT NULL
+      UNION ALL
+      SELECT 'labor', SUM(wl.labor_cost_snapshot_czk)::numeric(14,2)
+      FROM work_logs wl
+      WHERE wl.company_id=${context.membership.company_id}::uuid AND wl.job_id=${id}::uuid
+        AND wl.status='approved' AND wl.voided_at IS NULL AND wl.labor_cost_snapshot_czk IS NOT NULL
+    )
+    SELECT p.category, p.amount::text AS planned_czk,
+      CASE WHEN p.category IN ('material','labor') THEN COALESCE(a.amount,0)::text ELSE NULL END AS actual_czk
+    FROM planned p LEFT JOIN actual a ON a.category=p.category
+    ORDER BY p.category
+  `) : [];
   const plannedCost = latestPublishedPlan?.version_total_czk === null || latestPublishedPlan?.version_total_czk === undefined ? null : Number(latestPublishedPlan.version_total_czk);
   const actualCost = jobCostSummary ? Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk) : null;
   const actualCostComplete = !!jobCostSummary && Number(jobCostSummary.unvalued_material_lines)===0 && Number(jobCostSummary.unvalued_work_logs)===0 && Number(jobCostSummary.unlinked_returns)===0;
@@ -267,6 +291,15 @@ export default async function JobDetailPage({
         {latestPublishedPlan && <div className="purchase-document-row">
           <span><strong>Poslední publikovaný plán</strong><small>Verze {latestPublishedPlan.version_number}</small></span>
           <strong className="purchase-document-total">{Number(latestPublishedPlan.version_total_czk ?? 0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong>
+        </div>}
+        {categoryComparison.length>0 && <div className="job-material-list">
+          <h3>Rozpad posledního publikovaného plánu</h3>
+          {categoryComparison.map((row)=><div className="job-material-row" key={row.category}>
+            <span><strong>{{material:"Materiál",labor:"Práce",subcontract:"Subdodávky",transport:"Doprava",other:"Ostatní"}[row.category] ?? row.category}</strong>
+              <small>{row.actual_czk===null ? "Skutečnost zatím není vedena v odpovídajícím nákladovém zdroji." : "Skutečné náklady z oceněné spotřeby / schválených výkazů."}</small></span>
+            <span>Plán: {Number(row.planned_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</span>
+            <strong>{row.actual_czk===null ? "Skutečnost: —" : "Skutečnost: "+Number(row.actual_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" Kč"}</strong>
+          </div>)}
         </div>}
         {latestPublishedPlan && canViewInternalCosts && jobCostSummary && <div className="purchase-document-row">
           <span><strong>Plán vs. skutečné náklady</strong><small>{actualCostComplete ? "Ocenění skutečných nákladů je podle evidovaných skladových a pracovních záznamů úplné." : "Porovnání je pouze orientační, skutečné náklady nejsou úplné."}</small></span>
