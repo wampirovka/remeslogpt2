@@ -42,7 +42,9 @@ export async function POST(
   const { id: jobId, entryId } = await params;
   if (!UUID.test(jobId) || !UUID.test(entryId)) return new NextResponse("Neplatný identifikátor.", { status: 400 });
 
-  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  const contentLengthHeader = request.headers.get("content-length");
+  const declaredLength = contentLengthHeader ? Number(contentLengthHeader) : 0;
+  if (!Number.isSafeInteger(declaredLength) || declaredLength < 1) return new NextResponse("Požadavek musí obsahovat platnou velikost.", { status: 411 });
   if (declaredLength > MAX_BYTES + 256 * 1024) return new NextResponse("Soubor překračuje limit 20 MiB.", { status: 413 });
 
   let form: FormData;
