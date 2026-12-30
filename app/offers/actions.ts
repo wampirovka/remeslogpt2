@@ -40,7 +40,6 @@ export async function createOffer(formData: FormData) {
         created_by: context.membership.id,
         versions: {
           create: {
-            company_id: context.membership.company_id,
             version_number: 1,
             title,
             issued_on: new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Prague" }) + "T00:00:00.000Z"),
