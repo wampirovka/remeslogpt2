@@ -188,6 +188,18 @@ BEGIN
        WHERE p.pronamespace='public'::regnamespace
          AND p.proname='portal_set_identity_status'
          AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_customer_job_diary'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_customer_attachment_payload'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
      ) THEN
     RAISE EXCEPTION 'Portal invitation and overview entry points must be executable by the application role';
   END IF;
