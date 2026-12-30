@@ -10,25 +10,25 @@ SELECT set_config('app.company_id','00000000-0000-0000-0000-000000000001',true);
 DO $$
 DECLARE
   v_customer_id uuid := '00000000-0000-0000-0000-000000000002';
-  token_hash char(64) := repeat('a',64)::char(64);
+  v_token_hash char(64) := repeat('a',64)::char(64);
   revoked_hash char(64) := repeat('b',64)::char(64);
   auto_revoked_hash char(64) := repeat('c',64)::char(64);
   payload jsonb;
   token_id uuid;
   identity_id uuid;
 BEGIN
-  token_id := portal_create_access_token(v_customer_id,'majitel@demo.cz',token_hash,now()+interval '1 day');
+  token_id := portal_create_access_token(v_customer_id,'majitel@demo.cz',v_token_hash,now()+interval '1 day');
   -- Another verified account must not be able to consume the invitation.
   PERFORM set_config('app.user_id','00000000-0000-0000-0000-000000000021',true);
   BEGIN
-    PERFORM portal_redeem_access_token(token_hash);
+    PERFORM portal_redeem_access_token(v_token_hash);
     RAISE EXCEPTION 'Invitation with mismatched verified email unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
   END;
 
   PERFORM set_config('app.user_id','00000000-0000-0000-0000-000000000020',true);
   PERFORM set_config('app.company_id','',true);
-  payload := portal_redeem_access_token(token_hash);
+  payload := portal_redeem_access_token(v_token_hash);
   IF payload->>'customer_id' <> v_customer_id::text THEN
     RAISE EXCEPTION 'Redeemed invitation returned the wrong customer';
   END IF;
@@ -37,14 +37,14 @@ BEGIN
   END IF;
 
   BEGIN
-    PERFORM portal_redeem_access_token(token_hash);
+    PERFORM portal_redeem_access_token(v_token_hash);
     RAISE EXCEPTION 'Invitation was redeemed more than once';
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
   END;
 
   PERFORM set_config('app.company_id','00000000-0000-0000-0000-000000000001',true);
   PERFORM portal_create_access_token(v_customer_id,'majitel@demo.cz',revoked_hash,now()+interval '1 day');
-  SELECT id INTO token_id FROM customer_portal_access_tokens WHERE token_hash=revoked_hash;
+  SELECT id INTO token_id FROM customer_portal_access_tokens cpat WHERE cpat.token_hash=revoked_hash;
   IF NOT portal_revoke_access_token(token_id) THEN
     RAISE EXCEPTION 'Unused invitation was not revoked';
   END IF;
@@ -59,7 +59,7 @@ BEGIN
   IF jsonb_array_length(portal_customer_overview()) <> 0 THEN
     RAISE EXCEPTION 'Disabled portal identity still has customer access';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM customer_portal_access_tokens WHERE token_hash=auto_revoked_hash AND revoked_at IS NOT NULL) THEN
+  IF NOT EXISTS (SELECT 1 FROM customer_portal_access_tokens cpat WHERE cpat.token_hash=auto_revoked_hash AND revoked_at IS NOT NULL) THEN
     RAISE EXCEPTION 'Disabling identity did not revoke unused invitations';
   END IF;
   PERFORM portal_set_identity_status(identity_id,'active');
