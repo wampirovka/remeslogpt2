@@ -19,7 +19,12 @@ BEGIN
   SELECT movement_type INTO movement_kind
   FROM stock_movements
   WHERE company_id = NEW.company_id AND id = NEW.movement_id;
-  IF movement_kind <> 'return' THEN RETURN NEW; END IF;
+  IF movement_kind <> 'return' THEN
+    IF NEW.reverses_line_id IS NOT NULL THEN
+      RAISE EXCEPTION 'Only return movements may reference an original consumption line.' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF NEW.reverses_line_id IS NULL THEN
     RAISE EXCEPTION 'A job material return must reference its original consumption line.' USING ERRCODE = '23514';
   END IF;
@@ -42,6 +47,20 @@ BEGIN
      OR origin.location_id <> NEW.location_id
      OR NEW.direction <> 'in' OR NEW.purchase_item_id IS NOT NULL THEN
     RAISE EXCEPTION 'Return must match the original consumption line, job, material and location.' USING ERRCODE = '23514';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM stock_movement_lines legacy_return
+    JOIN stock_movements legacy_movement
+      ON legacy_movement.company_id = legacy_return.company_id AND legacy_movement.id = legacy_return.movement_id
+    WHERE legacy_return.company_id = NEW.company_id
+      AND legacy_return.job_id = NEW.job_id
+      AND legacy_return.material_id = NEW.material_id
+      AND legacy_movement.movement_type = 'return'
+      AND legacy_return.reverses_line_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Legacy unlinked returns for this job/material must be reconciled first.' USING ERRCODE = '23514';
   END IF;
 
   SELECT COALESCE(SUM(quantity), 0), COALESCE(SUM(cost_total_czk), 0)
