@@ -31,6 +31,7 @@ export default async function JobDetailPage({
   const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
   const canAssignWorkers = context.permissions.has("*") || context.permissions.has("jobs.assign_workers");
   const canCreateDiary = context.permissions.has("*") || context.permissions.has("jobs.diary.create");
+  const canEditDiary = context.permissions.has("*") || context.permissions.has("jobs.diary.edit");
   const [job, activeMembers] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
@@ -94,6 +95,7 @@ export default async function JobDetailPage({
       {query.updated === "1" && <p role="status">Zakázka byla upravena.</p>}
       {query.workers === "updated" && <p role="status">Přiřazení pracovníků bylo aktualizováno.</p>}
       {query.diary === "created" && <p role="status">Zápis byl přidán do deníku.</p>}
+      {query.diary === "updated" && <p role="status">Nová revize zápisu byla uložena.</p>}
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
         <h2>Základní údaje</h2>
         <p>Zákazník: {canViewCustomers ? <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link> : job.customer.name}</p>
@@ -143,7 +145,7 @@ export default async function JobDetailPage({
         )}
       </section>
 
-      <DiaryPanel jobId={job.id} userId={context.user.id} companyId={context.membership.company_id} membershipId={context.membership.id} canCreate={canCreateDiary} />
+      <DiaryPanel jobId={job.id} userId={context.user.id} companyId={context.membership.company_id} canCreate={canCreateDiary} canEdit={canEditDiary} />
 
       {canUpdate && (
         <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
