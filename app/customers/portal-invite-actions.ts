@@ -23,6 +23,9 @@ export async function createCustomerPortalInvite(
     return { error: "Zadejte platnou e-mailovou adresu." };
   }
 
+  const baseUrl = process.env.BETTER_AUTH_URL?.replace(/\\/$/, "");
+  if (!baseUrl) return { error: "Chybí nastavení veřejné adresy aplikace." };
+
   const token = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
