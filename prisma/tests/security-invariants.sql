@@ -81,7 +81,7 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '55000' THEN
     NULL;
   END;
-END $;
+END $audit$;
 ROLLBACK;
 
 -- Ověření, že aplikační login vidí pouze tenant z kontextu.
