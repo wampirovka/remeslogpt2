@@ -1,6 +1,7 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { requirePermission } from "../../lib/session";
 import { withContext } from "../../lib/db";
 
@@ -44,4 +45,18 @@ export async function createCustomerPortalInvite(
   }
 
   return { inviteUrl: `${baseUrl}/portal/accept?token=${encodeURIComponent(token)}` };
+}
+
+
+export async function revokeCustomerPortalInvite(formData: FormData) {
+  const context = await requirePermission("customers.portal.manage");
+  const customerId = String(formData.get("customer_id") ?? "");
+  const tokenId = String(formData.get("token_id") ?? "");
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(customerId) || !uuid.test(tokenId)) throw new Error("Neplatná pozvánka.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    await tx.$queryRaw`SELECT portal_revoke_access_token(${tokenId}::uuid)`;
+  });
+  revalidatePath(`/customers/${customerId}`);
 }
