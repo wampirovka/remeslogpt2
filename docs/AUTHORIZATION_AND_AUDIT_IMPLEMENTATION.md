@@ -145,3 +145,27 @@ Zatím nehotovo:
 6. Ověřit nemožnost změnit system_key a auditní historii.
 7. Spustit TypeScript check a produkční build.
 8. Výsledky zaznamenat; bez těchto kroků nepovažovat bezpečnost ani build za ověřené.
+
+
+## 8. Dodatečná ochrana proti eskalaci oprávnění na úrovni DB
+
+Kontrola odhalila, že původní obecný grant `SELECT, INSERT, UPDATE` by umožnil aplikačnímu DB loginu zapisovat do `memberships` a `role_permissions`. To je nepřijatelné: chyba v endpointu by mohla změnit roli uživatele nebo přidat oprávnění.
+
+Migrace `0006_protect_membership_and_permissions` proto:
+- ponechává aplikačnímu loginu pouze SELECT na `memberships`,
+- ponechává aplikačnímu loginu pouze SELECT na `role_permissions`,
+- veškeré změny členství a mapování oprávnění vyhrazuje důvěryhodnému provisioning procesu.
+
+Seed běží přes `DATABASE_URL` (DB owner), nikoliv přes `APP_DATABASE_URL`. Budoucí administrace členů a rolí musí být navržena jako řízený provisioning/bezpečná DB funkce; nesmí se jednoduše vrátit plošná práva INSERT/UPDATE.
+
+## 9. CI
+
+Přidán workflow `.github/workflows/ci.yml`, který na pracovní větvi a při PR do main ověřuje:
+1. čistou instalaci závislostí,
+2. všechny databázové migrace na PostgreSQL 16,
+3. vývojový seed,
+4. Prisma validaci,
+5. TypeScript,
+6. produkční build.
+
+CI používá pouze dočasnou testovací DB a testovací auth secret. Žádné produkční přístupy nejsou potřeba.
