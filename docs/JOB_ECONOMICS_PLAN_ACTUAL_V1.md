@@ -17,8 +17,11 @@ Zachovávají se tři nezávislé pohledy:
 - job_cost_plan_items – kategorie, popis, množství, jednotka a plánovaný jednotkový náklad v CZK.
 - Oprávnění jobs.cost_plan.view a jobs.cost_plan.manage; OWNER/ADMIN mají standardní wildcard a MANAGER má explicitní přístup.
 - Server actions pro přidání a úpravu položky konceptu, odebrání položky konceptu a publikaci.
-- UI rozpočtu na detailu zakázky zobrazuje seskupené verze a součty; publikovaný plán porovnává se skutečnými náklady pouze tehdy, když jsou skutečné náklady úplně oceněné.
-- Tenant RLS, složené tenant FK, auditní události a DB ochrana publikovaných verzí/položek.
+- UI rozpočtu na detailu zakázky zobrazuje seskupené verze a součty, umožňuje upravovat položky konceptu a ukazuje kategoriální rozpad publikovaného plánu.
+- Kategoriální skutečnost se nyní zobrazuje jen pro materiál a práci, protože pouze tyto zdroje jsou napojené na skutečné ocenění; u ostatních kategorií se nevymýšlí nulová skutečnost.
+- Plán vs. skutečnost je vyhodnocen jen při úplném ocenění evidovaných skladových a pracovních záznamů; jinak je výsledek označen jako neúplný.
+- Databáze vynucuje nejvýše jeden otevřený koncept na zakázku a chrání publikované verze/položky i proti přesunu položky do jiného konceptu.
+- Tenant RLS, složené tenant FK a auditní události.
 - Publikovaná verze se nepřepisuje. Nová úprava po publikaci vytvoří další koncept/verzi; historická verze zůstane zachována.
 
 Kategorie plánu: materiál, práce, subdodávka, doprava a ostatní. Interní plán není zákaznická nabídka a nezakládá výnos.
@@ -66,8 +69,8 @@ Marže a zisk se vypočítají až tehdy, když existuje důvěryhodný výnosov
 
 ## Další implementační kroky
 
-1. Doplnit kategoriální rozpad plánovaných a skutečných nákladů a historii změn rozpočtu.
-2. Přidat explicitní vytvoření nové verze a přenos vybraných položek z předchozí verze.
+1. Doplnit samostatné skutečné nákladové záznamy pro subdodávky, dopravu a ostatní přímé náklady včetně deduplikace zdrojů.
+2. Doplnit historii změn položek konceptu a explicitní vytvoření nové verze s přenosem vybraných položek z předchozí verze.
 3. Připojit zákaznické nabídky a fakturaci jako samostatné domény.
 4. Přidat další přímé náklady a subdodávky přes deduplikované zdrojové vazby.
 
