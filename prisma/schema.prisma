@@ -465,6 +465,7 @@ model Material {
   company            Company             @relation(fields: [company_id], references: [id], onDelete: Restrict)
   purchaseItems      PurchaseItem[]
   stockMovementLines StockMovementLine[]
+  valuationBalances StockValuationBalance[]
 
   @@unique([company_id, id])
   @@unique([company_id, name])
@@ -480,6 +481,7 @@ model StockLocation {
   created_at  DateTime        @default(now()) @db.Timestamptz(3)
   company     Company         @relation(fields: [company_id], references: [id], onDelete: Restrict)
   stockLines  StockMovementLine[]
+  valuationBalances StockValuationBalance[]
 
   @@unique([company_id, id])
   @@unique([company_id, name])
@@ -515,6 +517,7 @@ model StockMovementLine {
   direction        StockDirection
   quantity         Decimal           @db.Decimal(14, 3)
   unit_snapshot    String?           @db.VarChar(20)
+  cost_total_czk   Decimal?          @db.Decimal(14, 2)
   movement         StockMovement     @relation(fields: [company_id, movement_id], references: [company_id, id], onDelete: Restrict)
   material         Material          @relation(fields: [company_id, material_id], references: [company_id, id], onDelete: Restrict)
   location         StockLocation     @relation(fields: [company_id, location_id], references: [company_id, id], onDelete: Restrict)
@@ -526,6 +529,20 @@ model StockMovementLine {
   @@index([company_id, job_id])
   @@index([company_id, purchase_item_id])
   @@map("stock_movement_lines")
+}
+
+model StockValuationBalance {
+  company_id       String        @db.Uuid
+  material_id      String        @db.Uuid
+  location_id      String        @db.Uuid
+  quantity_on_hand Decimal       @default(0) @db.Decimal(14, 3)
+  value_on_hand_czk Decimal      @default(0) @db.Decimal(14, 2)
+  is_complete      Boolean       @default(true)
+  material         Material      @relation(fields: [company_id, material_id], references: [company_id, id], onDelete: Restrict)
+  location         StockLocation @relation(fields: [company_id, location_id], references: [company_id, id], onDelete: Restrict)
+
+  @@id([company_id, material_id, location_id])
+  @@map("stock_valuation_balances")
 }
 
 model File {
