@@ -92,6 +92,12 @@ RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   target_offer uuid;
 BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.status <> 'draft' OR NEW.published_at IS NOT NULL OR NEW.published_by IS NOT NULL THEN
+      RAISE EXCEPTION 'Offer versions must be created as drafts.' USING ERRCODE='55000';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF TG_OP='DELETE' THEN
     IF OLD.status='published' THEN
       RAISE EXCEPTION 'Published offer versions are immutable.' USING ERRCODE='55000';
@@ -121,7 +127,7 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-CREATE TRIGGER offer_versions_guard BEFORE UPDATE OR DELETE ON offer_versions
+CREATE TRIGGER offer_versions_guard BEFORE INSERT OR UPDATE OR DELETE ON offer_versions
 FOR EACH ROW EXECUTE FUNCTION guard_offer_version_mutation();
 
 CREATE FUNCTION guard_offer_item_mutation()
