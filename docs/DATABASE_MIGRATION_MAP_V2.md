@@ -165,3 +165,12 @@ Tyto body jsou jediné, které je vhodné uzavřít před vytvořením konkrétn
 - `main` zůstává nedotčená.
 
 Další krok po schválení mapy: navrhnout konkrétní cílové Prisma modely, složené vazby, indexy, CHECK constraints, RLS policy a rozdělení do navazujících migrací.
+
+## Dopředná migrace 0004 – systémové role
+
+- Přidává `roles.system_key` pro stabilní interní identifikaci OWNER, ADMIN, MANAGER a EMPLOYEE.
+- CHECK constraint povoluje pouze známé systémové klíče nebo NULL pro vlastní/legacy role.
+- Unikátní index brání duplicitě stejné systémové role v jedné firmě.
+- Existující role se automaticky nepovyšují podle zobrazovaného názvu; po migraci zůstávají NULL, dokud neproběhne bezpečné přiřazení.
+- Aplikační DB role nesmí měnit ani vkládat `system_key`; může pracovat pouze se zobrazovaným názvem. Systémové role nastavuje důvěryhodný provisioning/seed proces.
+- Migrace je dopředná a nemění žádnou předchozí migraci.
