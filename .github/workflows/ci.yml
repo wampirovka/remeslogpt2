@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - architecture/database-v2
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: dev_owner
+          POSTGRES_DB: remeslo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d remeslo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:dev_owner@localhost:5432/remeslo
+      APP_DATABASE_URL: postgresql://remeslo_web:dev_web@localhost:5432/remeslo
+      BETTER_AUTH_SECRET: ci-only-secret-key-not-for-production-123456
+      BETTER_AUTH_URL: http://localhost:3001
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply all database migrations and development grants
+        run: npm run db:setup
+
+      - name: Seed development identities
+        run: node prisma/seed-auth.mjs
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
