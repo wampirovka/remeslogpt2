@@ -543,16 +543,20 @@ model StockMovementLine {
   quantity         Decimal           @db.Decimal(14, 3)
   unit_snapshot    String?           @db.VarChar(20)
   cost_total_czk   Decimal?          @db.Decimal(14, 2)
+  reverses_line_id String?           @db.Uuid
   movement         StockMovement     @relation(fields: [company_id, movement_id], references: [company_id, id], onDelete: Restrict)
   material         Material          @relation(fields: [company_id, material_id], references: [company_id, id], onDelete: Restrict)
   location         StockLocation     @relation(fields: [company_id, location_id], references: [company_id, id], onDelete: Restrict)
   job              Job?              @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
   purchaseItem     PurchaseItem?     @relation(fields: [company_id, purchase_item_id], references: [company_id, id], onDelete: Restrict)
+  reversedLine     StockMovementLine? @relation("StockReturnOrigin", fields: [company_id, reverses_line_id], references: [company_id, id], onDelete: Restrict)
+  returnLines      StockMovementLine[] @relation("StockReturnOrigin")
 
   @@unique([company_id, id])
   @@index([company_id, material_id, location_id])
   @@index([company_id, job_id])
   @@index([company_id, purchase_item_id])
+  @@index([company_id, reverses_line_id])
   @@map("stock_movement_lines")
 }
 
