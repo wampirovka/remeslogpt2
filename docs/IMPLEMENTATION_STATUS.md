@@ -2,10 +2,10 @@
 
 ## Ověřený stav CI
 
-Poslední kompletní běh ověřující zákazníky a zakázky:
-https://github.com/wampirovka/remeslogpt2/actions/runs/52650812756
+Poslední kompletní běh ověřující aktuální pracovní větev:
+https://github.com/wampirovka/remeslogpt2/actions/runs/52700842472
 
-Výsledek: SUCCESS.
+Výsledek: SUCCESS. Ověřen commit `7ac720309a97ae77aa601a5662c565c1e3e9d0e9`, včetně osmi migrací a produkčního buildu.
 
 V čisté PostgreSQL 16 databázi automaticky prošlo:
 1. `npm ci`
@@ -72,7 +72,7 @@ Na pracovní větvi přibyl první kompletní vertikální řez aplikace:
 
 Podrobnosti a hranice první verze: [CUSTOMER_MODULE_V1.md](./CUSTOMER_MODULE_V1.md).
 
-CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, TypeScript a produkční build. Finální CI běh zahrnující poslední úpravy navigace a zobrazení formuláře je stále ve frontě/běhu; výsledek se zaznamená po dokončení.
+CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, TypeScript a produkční build. Finální CI běh `52700842472` zahrnující poslední úpravy navigace, kontaktů, adres a zakázkové realizační adresy skončil úspěšně.
 
 
 ## Modul zakázek
@@ -85,7 +85,7 @@ CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, Typ
 - Auditní událost `job.created` ve stejné transakci.
 - Permission codes pro zákazníky a zakázky jsou zavedeny migrací `0007_permission_catalog`.
 
-Kód zakládání zakázky a SQL regresní test číselné řady prošly v CI běhu `52650812756`. Nové kontakty, adresy a výběr realizační adresy jsou doplněny na pracovní větvi; CI ověřuje také osmou migraci a rozšířené bezpečnostní invarianty.
+Kód zakládání zakázky, SQL regresní test číselné řady, osm migrací a rozšířené bezpečnostní invarianty prošly v CI běhu `52700842472`.
 
 Podrobnosti: [JOB_MODULE_V1.md](./JOB_MODULE_V1.md).
 
