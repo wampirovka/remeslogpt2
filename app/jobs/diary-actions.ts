@@ -129,6 +129,46 @@ export async function reviseDiaryEntry(formData: FormData) {
 
 
 
+export async function updateDiaryEntryVisibility(formData: FormData) {
+  const context = await requirePermission("jobs.diary.edit");
+  const entryId = String(formData.get("entry_id") ?? "");
+  const jobId = String(formData.get("job_id") ?? "");
+  const customerVisible = formData.get("customer_visible") === "on";
+  if (!UUID.test(entryId) || !UUID.test(jobId)) throw new Error("Neplatný zápis deníku.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const entry = await tx.diaryEntry.findFirst({
+      where: {
+        id: entryId, company_id: context.membership.company_id, job_id: jobId,
+        voided_at: null,
+        job: {
+          archived_at: null,
+          ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+        },
+      },
+      select: { id: true, customer_visible: true },
+    });
+    if (!entry) throw new Error("Zápis neexistuje nebo k němu nemáte přístup.");
+    if (entry.customer_visible === customerVisible) return;
+    await tx.diaryEntry.update({
+      where: { id: entryId },
+      data: { customer_visible: customerVisible },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: customerVisible ? "job.diary_entry_published_to_customer" : "job.diary_entry_hidden_from_customer",
+      entity: "diary_entry",
+      entityId: entryId,
+      data: { jobId, customerVisible },
+    });
+  });
+  revalidatePath("/jobs/" + jobId);
+  revalidatePath("/portal");
+  redirect("/jobs/" + jobId + "?diary=visibility-updated");
+}
+
 export async function updateDiaryAttachment(formData: FormData) {
   const context = await requirePermission("jobs.diary.edit");
   const attachmentId = String(formData.get("attachment_id") ?? "");
