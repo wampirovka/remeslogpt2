@@ -55,8 +55,7 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT 1
-      FROM pg_policies
+    SELECT 1 FROM pg_policies
      WHERE schemaname = 'public'
        AND tablename = 'customer_portal_identities'
        AND policyname = 'tenant'
@@ -87,12 +86,11 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items','offer_decisions']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
-      FROM pg_class c
-      JOIN pg_namespace n ON n.oid = c.relnamespace
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname = 'public' AND c.relname = protected_table;
     IF rls_enabled IS DISTINCT FROM TRUE OR rls_forced IS DISTINCT FROM TRUE THEN
       RAISE EXCEPTION 'RLS must be enabled and forced on %', protected_table;
@@ -147,8 +145,13 @@ BEGIN
      OR NOT has_table_privilege('remeslo_web', 'offer_items', 'DELETE') THEN
     RAISE EXCEPTION 'Draft offer items must be manageable';
   END IF;
-END $;
-
+  IF NOT has_table_privilege('remeslo_web', 'offer_decisions', 'SELECT')
+     OR has_table_privilege('remeslo_web', 'offer_decisions', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'offer_decisions', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'offer_decisions', 'DELETE') THEN
+    RAISE EXCEPTION 'Offer decisions must remain read-only until portal-scoped writes are implemented';
+  END IF;
+END $$;
 
 -- Trigger musí chránit audit i proti omylem udělenému právu DB ownera.
 BEGIN;
@@ -167,23 +170,17 @@ BEGIN
     UPDATE audit_logs SET action = 'test.tampered'
      WHERE id = '00000000-0000-0000-0000-000000000999';
     RAISE EXCEPTION 'Audit UPDATE unexpectedly succeeded';
-  EXCEPTION WHEN SQLSTATE '55000' THEN
-    NULL;
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
   END;
-
   BEGIN
-    DELETE FROM audit_logs
-     WHERE id = '00000000-0000-0000-0000-000000000999';
+    DELETE FROM audit_logs WHERE id = '00000000-0000-0000-0000-000000000999';
     RAISE EXCEPTION 'Audit DELETE unexpectedly succeeded';
-  EXCEPTION WHEN SQLSTATE '55000' THEN
-    NULL;
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
   END;
-
   BEGIN
     EXECUTE 'TRUNCATE TABLE audit_logs';
     RAISE EXCEPTION 'Audit TRUNCATE unexpectedly succeeded';
-  EXCEPTION WHEN SQLSTATE '55000' THEN
-    NULL;
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
   END;
 END $audit$;
 ROLLBACK;
@@ -201,7 +198,6 @@ BEGIN
     RAISE EXCEPTION 'Expected 2 jobs in company 1, got %', visible_jobs;
   END IF;
 END $$;
-
 SELECT set_config('app.company_id', '00000000-0000-0000-0000-000000000010', true);
 DO $$
 DECLARE visible_jobs integer;
@@ -210,6 +206,5 @@ BEGIN
   IF visible_jobs <> 0 THEN
     RAISE EXCEPTION 'Cross-tenant job leak: expected 0 jobs in company 10, got %', visible_jobs;
   END IF;
-
 END $$;
 ROLLBACK;
