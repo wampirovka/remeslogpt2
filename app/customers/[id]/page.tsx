@@ -4,7 +4,7 @@ import { withContext } from "../../../lib/db";
 import { requirePermission } from "../../../lib/session";
 import { addCustomerAddress, addCustomerContact, archiveCustomer, updateCustomer } from "../actions";
 import { PortalInviteForm } from "../portal-invite-form";
-import { revokeCustomerPortalInvite } from "../portal-invite-actions";
+import { revokeCustomerPortalInvite, setCustomerPortalIdentityStatus } from "../portal-invite-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -155,6 +155,12 @@ export default async function CustomerDetailPage({
             {customer.portalIdentities.map((identity) => (
               <li key={identity.id}>
                 <strong>{identity.user.name || identity.user.email}</strong> · {identity.user.email} · {identity.status === "active" ? "Aktivní" : identity.status === "invited" ? "Čeká na aktivaci" : "Deaktivovaný"}
+                {canManagePortal && identity.status !== "invited" && <form action={setCustomerPortalIdentityStatus} style={{ display: "inline", marginLeft: 8 }}>
+                  <input type="hidden" name="customer_id" value={customer.id}/>
+                  <input type="hidden" name="identity_id" value={identity.id}/>
+                  <input type="hidden" name="status" value={identity.status === "active" ? "disabled" : "active"}/>
+                  <button type="submit">{identity.status === "active" ? "Deaktivovat přístup" : "Znovu aktivovat"}</button>
+                </form>}
               </li>
             ))}
           </ul>
