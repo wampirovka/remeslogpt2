@@ -64,8 +64,13 @@ export async function requirePermission(permission: string) {
 
 export async function requireAnyPermission(required: string[]) {
   const context = await requireMembership();
-  if (!context.permissions.has("*") && !required.some((permission) => context.permissions.has(permission))) {
-    throw new Error("FORBIDDEN");
+  const roleKey = context.membership.role.system_key;
+  const hasAllowedPermission = required.some((permission) => {
+    if (OWNER_ONLY_PERMISSIONS.has(permission) && roleKey !== "OWNER") return false;
+    return context.permissions.has("*") || context.permissions.has(permission);
+  });
+  if (!hasAllowedPermission) {
+    throw new AuthorizationError();
   }
   return context;
 }
@@ -74,7 +79,15 @@ export async function requireOwnerOrAdmin() {
   const context = await requireMembership();
   const roleKey = context.membership.role.system_key;
   if (roleKey !== "OWNER" && roleKey !== "ADMIN") {
-    throw new Error("FORBIDDEN");
+    throw new AuthorizationError();
+  }
+  return context;
+}
+
+export async function requireOwner() {
+  const context = await requireMembership();
+  if (context.membership.role.system_key !== "OWNER") {
+    throw new AuthorizationError();
   }
   return context;
 }
