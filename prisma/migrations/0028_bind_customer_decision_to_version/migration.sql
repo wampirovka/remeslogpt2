@@ -75,5 +75,6 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION portal_decide_offer(uuid,"OfferDecisionType",varchar) FROM PUBLIC, remeslo_app;
 REVOKE ALL ON FUNCTION portal_decide_offer(uuid,uuid,"OfferDecisionType",varchar) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION portal_decide_offer(uuid,uuid,"OfferDecisionType",varchar) TO remeslo_app;
