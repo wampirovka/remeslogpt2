@@ -35,7 +35,7 @@ První zdroje skutečnosti zůstávají:
 - materiál: oceňované výdeje ze skladové knihy minus přesně propojené vratky;
 - práce: schválené pracovní výkazy s uloženým nákladovým snapshotem.
 
-Subdodávky, doprava a ostatní přímé výdaje se evidují jako samostatné neměnné nákladové záznamy s kategorií, datem, částkou, dodavatelem, poznámkou a autorem. Chybný záznam se zneplatní s důvodem, nemaže se. Datový model umí jednoznačně odkazovat na alokaci nákupní položky, ale automatický import nákupních alokací zatím není aktivní. Přijatý doklad ani jeho alokace samy o sobě nejsou automaticky skutečně spotřebovaným nákladem zakázky.
+Subdodávky, doprava a ostatní přímé výdaje se evidují jako samostatné neměnné nákladové záznamy s kategorií, datem, částkou, dodavatelem, poznámkou a autorem. Chybný záznam se zneplatní s důvodem, nemaže se. Alokaci nákupní položky služby nebo jiného přímého výdaje v CZK lze převzít do ekonomiky zakázky jako subdodávku, dopravu nebo ostatní náklad. Převzetí používá přesnou částku alokace, datum a dodavatele z dokladu. Jeden zdroj lze převzít jen jednou, a to i po zneplatnění původního nákladového záznamu. Materiál přiřazený ke skladu se nepřebírá, protože jeho skutečný náklad vzniká až při oceněné spotřebě ze skladové knihy. Doklady v cizí měně zatím vyžadují ruční zpracování; bez doloženého kurzu se částka nepřepočítává.
 
 ### Výnosy
 
@@ -70,7 +70,7 @@ Marže a zisk se vypočítají až tehdy, když existuje důvěryhodný výnosov
 
 ## Další implementační kroky
 
-1. Napojit alokace přijatých nákupních dokladů jako zdroj přímých nákladů a vynutit jedinečné převzetí bez dvojího započtení.
+1. Doplnit řízené storno a opravy nákupních dokladů tak, aby se navázané nákladové záznamy bezpečně označily jako neplatné a zůstala zachována auditní stopa.
 2. Doplnit historii změn položek konceptu a explicitní vytvoření nové verze s přenosem vybraných položek z předchozí verze.
 3. Připojit zákaznické nabídky a fakturaci jako samostatné domény.
 4. Přidat další přímé náklady a subdodávky přes deduplikované zdrojové vazby.
