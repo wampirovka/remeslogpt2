@@ -322,3 +322,7 @@ Majitel a firemní administrátor mohou zobrazit a upravit libovolný záznam sv
 U běžných provozních záznamů se změna uloží s auditní stopou a podle důležitosti s revizí. U schválených, účetních, platebních a skladových záznamů má OWNER/ADMIN právo chybu napravit přes řízenou opravu, storno, novou revizi nebo opravný doklad. Původní stav a historie zůstávají dohledatelné. Žádná privilegovaná oprava nesmí proběhnout beze stopy.
 
 Auditní události jsou append-only a nemohou být přepisovány ani mazány běžnými uživateli nebo firemním administrátorem. Platformní administrace je oddělená od firemních rolí.
+
+## 19. Cílový datový model v2
+
+Podrobný návrh entit, vazeb, mapování současného schématu a SUKFAK 2.0, pravidel editace OWNER/ADMIN a databázových invariantů je v dokumentu [TARGET_DATA_MODEL_V2.md](./TARGET_DATA_MODEL_V2.md). Tento dokument zůstává návrhem; Prisma schéma ani migrace se zatím nemění.
