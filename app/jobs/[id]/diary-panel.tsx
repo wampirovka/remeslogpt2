@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { withContext } from "../../../lib/db";
-import { createDiaryEntry, reviseDiaryEntry } from "../diary-actions";
+import { createDiaryEntry, reviseDiaryEntry, removeDiaryAttachment } from "../diary-actions";
 
 export default async function DiaryPanel({
   jobId,
@@ -70,6 +70,11 @@ export default async function DiaryPanel({
                           {" · "}{Number(attachment.file.size_bytes) < 1024 * 1024
                             ? `${Math.ceil(Number(attachment.file.size_bytes) / 1024)} kB`
                             : `${(Number(attachment.file.size_bytes) / (1024 * 1024)).toFixed(1)} MB`}
+                          {canEdit && <form action={removeDiaryAttachment} style={{ display: "inline", marginLeft: 10 }}>
+                            <input type="hidden" name="job_id" value={jobId} />
+                            <input type="hidden" name="attachment_id" value={attachment.id} />
+                            <button type="submit" formNoValidate>Odstranit přílohu</button>
+                          </form>}
                         </li>
                       ))}
                     </ul>
