@@ -49,6 +49,16 @@ export default async function JobDetailPage({
 
   const query = await searchParams;
   const canChangeStatus = context.permissions.has("*") || context.permissions.has("jobs.change_status");
+  const canViewCustomers = context.permissions.has("*") || context.permissions.has("customers.view");
+  const siteSnapshot = job.site_address_snapshot;
+  const siteAddress = siteSnapshot && typeof siteSnapshot === "object" && !Array.isArray(siteSnapshot)
+    ? siteSnapshot as Record<string, unknown>
+    : null;
+  const siteAddressLabel = siteAddress
+    ? [siteAddress.street, [siteAddress.zip, siteAddress.city].filter((part) => typeof part === "string").join(" "), siteAddress.country]
+        .filter((part) => typeof part === "string" && part.length > 0)
+        .join(", ")
+    : null;
 
   return (
     <main>
@@ -57,7 +67,8 @@ export default async function JobDetailPage({
       {query.status === "updated" && <p role="status">Stav zakázky byl změněn.</p>}
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
         <h2>Základní údaje</h2>
-        <p>Zákazník: <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link></p>
+        <p>Zákazník: {canViewCustomers ? <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link> : job.customer.name}</p>
+        {siteAddressLabel && <p>Realizační adresa: {siteAddressLabel}</p>}
         <p>Stav: <strong>{STATUS_LABELS[job.status] ?? job.status}</strong></p>
         <p>Verze záznamu: {job.version}</p>
       </section>
