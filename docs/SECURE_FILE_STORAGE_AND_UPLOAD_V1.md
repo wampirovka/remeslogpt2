@@ -152,3 +152,18 @@ Kód může zůstat provider-agnostic, ale první adaptér potřebuje znát cíl
 - S3-kompatibilní privátní bucket, pokud bude aplikace hostována na Vercelu nebo jiné serverless platformě.
 
 Dokud není známé cílové prostředí, nevybírat konkrétního dodavatele ani nevymýšlet lokální disk jako produkční řešení.
+
+
+## 9. Databázový základ – implementováno v migraci 0012
+
+Větev nyní obsahuje migraci `0012_secure_file_metadata` a odpovídající změnu Prisma modelu.
+
+- `File.storage_provider` identifikuje adaptér bez ukládání přístupových URL; starší záznamy mají bezpečný výchozí identifikátor `legacy`.
+- `original_filename` uchovává původní název pouze jako metadata.
+- `status` rozlišuje `ready`, `quarantined` a `deleted`; databáze hlídá povolené hodnoty a konzistenci s `deleted_at`.
+- `verified_at` umožní zaznamenat serverové ověření objektu.
+- `FileAttachment` nyní nese autora připojení, čas, popisek, pořadí a příznak `customer_visible`, který je ve výchozím stavu vypnutý.
+- Připojení autora je omezeno složeným cizím klíčem na členství ve stejné firmě.
+- Přidané indexy podporují filtrování souborů podle stavu a řazení příloh deníku.
+
+Tato migrace **neimplementuje upload, stahování ani fyzické úložiště**. Záměrně nevybírá lokální disk ani cloud a nevytváří veřejné odkazy. Starší soubory zůstávají označené jako `legacy`; jejich fyzické umístění je nutné ověřit před prvním nasazením upload adaptéru.
