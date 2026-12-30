@@ -133,3 +133,29 @@ small { color: var(--muted); }
   .status-pill { justify-self: start; }
   .section-heading { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Job workspace */
+.job-detail .back-link { margin: 0 0 18px; }
+.job-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.job-detail-heading h1 { margin: 5px 0 0; }
+.job-detail-heading .status-pill { margin-top: 7px; }
+.job-detail > section {
+  border: 1px solid var(--line) !important;
+  border-radius: 13px !important;
+  padding: clamp(14px, 2.4vw, 22px) !important;
+  margin: 16px 0 20px !important;
+  background: #fff;
+}
+.job-detail > section h2 { padding-bottom: 10px; border-bottom: 1px solid #edf1ed; }
+.job-detail > section p { margin: 9px 0; }
+.job-detail > section ul, .job-detail > section ol { padding-left: 22px; }
+.job-detail button { padding: 8px 12px; cursor: pointer; }
+.job-detail input, .job-detail select { max-width: 100%; }
+.job-detail label { min-width: 0; }
+.job-detail section form { max-width: 100%; }
+@media (max-width: 600px) {
+  .job-detail-heading { flex-direction: column; gap: 8px; }
+  .job-detail-heading .status-pill { margin-top: 0; }
+  .job-detail > section { margin-left: -2px !important; margin-right: -2px !important; }
+}
