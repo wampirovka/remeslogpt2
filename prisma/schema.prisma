@@ -556,7 +556,7 @@ model StockMovementLine {
   @@index([company_id, material_id, location_id])
   @@index([company_id, job_id])
   @@index([company_id, purchase_item_id])
-  @@index([company_id, reverses_line_id])
+  @@index([company_id, reverses_line_id], map: "stock_lines_company_reverses_line_idx")
   @@map("stock_movement_lines")
 }
 
