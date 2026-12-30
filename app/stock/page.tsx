@@ -61,7 +61,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <form action={createStockAdjustment} className="purchase-form-grid">
           <label>Materiál<select name="material_id" required defaultValue=""><option value="" disabled>Vyberte materiál</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name} · {material.quantity} {material.unit || "ks"}</option>)}</select></label>
           <label>Typ korekce<select name="adjustment_type" required defaultValue="adjustment_in"><option value="adjustment_in">Inventurní příjem (navýšit stav)</option><option value="adjustment_out">Inventurní výdej (snížit stav)</option></select></label>
-          <label>Množství<input name="quantity" required inputMode="decimal" placeholder="Např. 2,500" /></label>
+          <label>Množství<input name="quantity" required inputMode="decimal" placeholder="Např. 2.500" /></label>
           <label>Interní ocenění příjmu (CZK, volitelné)<input name="cost_total_czk" inputMode="decimal" placeholder="Pouze při inventurním příjmu" /></label>
           <label className="purchase-form-wide">Důvod korekce<textarea name="reason" required minLength={5} maxLength={900} placeholder="Např. fyzická inventura, nalezené 2 ks materiálu…" /></label>
           <button type="submit">Zapsat inventurní korekci</button>
