@@ -19,6 +19,7 @@ export default async function CustomersPage({
     }),
   );
   const params = await searchParams;
+  const canCreate = context.permissions.has("*") || context.permissions.has("customers.create");
 
   return (
     <main>
@@ -27,7 +28,7 @@ export default async function CustomersPage({
       {params.created === "1" && <p role="status">Zákazník byl uložen.</p>}
       {params.archived === "1" && <p role="status">Zákazník byl archivován.</p>}
 
-      <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 24 }}>
+      {canCreate && <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 24 }}>
         <h2>Nový zákazník</h2>
         <form action={createCustomer} style={{ display: "grid", gap: 10 }}>
           <label>
@@ -51,7 +52,7 @@ export default async function CustomersPage({
           </label>
           <button type="submit" style={{ padding: 12, cursor: "pointer" }}>Uložit zákazníka</button>
         </form>
-      </section>
+      </section>}
 
       <section>
         <h2>Seznam zákazníků ({customers.length})</h2>
