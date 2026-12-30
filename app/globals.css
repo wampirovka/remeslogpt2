@@ -214,3 +214,26 @@ small { color: var(--muted); }
   .customer-detail-heading { flex-direction: column; gap: 8px; }
   .customer-row { align-items: flex-start; }
 }
+
+
+/* Work log */
+.worklog-panel { border: 1px solid var(--line); border-radius: 13px; padding: clamp(14px, 2.4vw, 22px); margin: 16px 0 20px; background: #fff; }
+.worklog-panel h2 { margin: 3px 0 0; }
+.worklog-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 16px 0 20px; border-bottom: 1px solid var(--line); }
+.worklog-form label { display: grid; gap: 6px; color: var(--muted); font-size: .86rem; font-weight: 650; }
+.worklog-form input { width: 100%; min-width: 0; }
+.worklog-description { grid-column: span 2; }
+.worklog-form button { align-self: end; }
+.worklog-list { display: grid; }
+.worklog-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.worklog-row:last-child { border-bottom: 0; }
+.worklog-main { display: grid; gap: 4px; min-width: 0; }
+.worklog-main span, .worklog-main p { color: var(--muted); font-size: .84rem; margin: 0; }
+.worklog-actions { display: flex; gap: 7px; }
+.worklog-actions form { margin: 0; }
+.worklog-actions button { padding: 7px 10px; }
+.worklog-approved { background: #e8f5eb; color: #28613d; }
+.worklog-rejected { background: #fbeaea; color: #8d3939; }
+.worklog-panel .empty-state { margin: 14px 0 0; }
+@media (max-width: 700px) { .worklog-form { grid-template-columns: 1fr 1fr; } .worklog-row { grid-template-columns: 1fr auto; } .worklog-actions { grid-column: 1 / -1; } }
+@media (max-width: 440px) { .worklog-form { grid-template-columns: 1fr; } .worklog-description { grid-column: auto; } .worklog-row { grid-template-columns: 1fr; } .worklog-actions { grid-column: auto; } }

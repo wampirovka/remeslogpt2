@@ -4,6 +4,7 @@ import { withContext } from "../../../lib/db";
 import { requireMembership } from "../../../lib/session";
 import { assignWorker, changeJobStatus, endWorkerAssignment, updateJob } from "../actions";
 import DiaryPanel from "./diary-panel";
+import WorkLogPanel from "./worklog-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ export default async function JobDetailPage({
   const canAssignWorkers = context.permissions.has("*") || context.permissions.has("jobs.assign_workers");
   const canCreateDiary = context.permissions.has("*") || context.permissions.has("jobs.diary.create");
   const canEditDiary = context.permissions.has("*") || context.permissions.has("jobs.diary.edit");
+  const canCreateWorkLog = context.permissions.has("*") || context.permissions.has("jobs.worklog.create");
+  const canReviewWorkLogs = context.permissions.has("*") || context.permissions.has("jobs.worklog.review");
   const [job, activeMembers] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
@@ -57,6 +60,12 @@ export default async function JobDetailPage({
           where: { valid_to: null },
           orderBy: { valid_from: "asc" },
           include: { membership: { include: { user: true, role: true } } },
+        },
+        workLogs: {
+          where: { voided_at: null, ...(context.permissions.has("*") || context.permissions.has("jobs.view_all") ? {} : { membership_id: context.membership.id }) },
+          orderBy: { started_at: "desc" },
+          take: 100,
+          include: { membership: { include: { user: true } } },
         },
       },
     });
@@ -152,6 +161,8 @@ export default async function JobDetailPage({
       </section>
 
       <DiaryPanel jobId={job.id} userId={context.user.id} companyId={context.membership.company_id} canCreate={canCreateDiary} canEdit={canEditDiary} />
+
+      <WorkLogPanel jobId={job.id} workLogs={job.workLogs} canCreate={canCreateWorkLog} canReview={canReviewWorkLogs} />
 
       {canUpdate && (
         <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
