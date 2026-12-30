@@ -36,11 +36,11 @@ To je první ověřený běh od databázové migrace až po produkční build. P
 - Přihlášení a výběr aktivní firmy.
 - Přehled zakázek s omezením podle členství/přiřazení.
 - Zákazníci: seznam, založení, detail, editace, archivace, přidávání kontaktních osob a adres s auditem; fyzické mazání kontaktů je zakázáno DB právy.
-- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, volitelná realizační adresa vybraného zákazníka se snapshotem, detail zakázky, historie stavů a auditovaná změna stavu s kontrolou verze a přiřazení.
+- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, volitelná realizační adresa se snapshotem, editace názvu a adresy, detail, historie stavů a auditovaná změna stavu. Přiřazování pracovníků s historií a auditem je implementováno; samostatné oprávnění `jobs.assign_workers`.
 - Číselná řada zakázek se atomicky srovnává i s existujícími/importovanými čísly.
 - Zákaznické a zakázkové operace používají server-side oprávnění a tenant transakční kontext.
 
-Stále nejde o hotovou provozní aplikaci. Chybí například editace zakázky, úpravy kontaktů a adres, přísnější pravidla přechodů stavů, plánování, deník, pracovní výkazy, nákupy, sklad, nabídky, skutečná fakturace, zákaznický portál, offline synchronizace a platformní administrace.
+Stále nejde o hotovou provozní aplikaci. Chybí například úpravy kontaktů a adres, přísnější pravidla přechodů stavů, plánování, deník, pracovní výkazy, nákupy, sklad, nabídky, skutečná fakturace, zákaznický portál, offline synchronizace a platformní administrace.
 
 Zelený build potvrzuje technickou konzistenci ověřeného commitu, nikoliv úplnost produktu nebo bezpečnostní audit celé budoucí aplikace.
 
@@ -53,7 +53,7 @@ Migrace 0006 odebrala webové DB roli přímý zápis do `memberships` a `role_p
 1. Připravit automatické integrační testy autorizace: OWNER, ADMIN, MANAGER, EMPLOYEE, vlastní/legacy role, neaktivní členství a cross-tenant přístup.
 2. Dokončit centrální server-side autorizační konvence pro route handlers a server actions; nové endpointy bez guardu nepřidávat.
 3. Připravit bezpečný provisioning mechanismus pro členství a změny rolí včetně ochrany posledního OWNER.
-4. Doplnit editaci zakázky, řízené přechody stavů a úpravy/archivaci kontaktů a adres.
+4. Doplnit řízené přechody stavů a úpravy/archivaci kontaktů a adres.
 5. Větší změny cílového databázového modelu (finance, fakturace, zákaznický portál, nabídky a skladové pohyby) provádět až po samostatném schválení návrhu.
 
 Veškerá práce zůstává na větvi `architecture/database-v2`. Větev `main` nebyla změněna.
@@ -89,6 +89,10 @@ Kód zakládání zakázky, SQL regresní test číselné řady, osm migrací a 
 
 Podrobnosti: [JOB_MODULE_V1.md](./JOB_MODULE_V1.md).
 
+
+## Přiřazování pracovníků k zakázkám
+
+Přidána migrace `0009_job_assignment_permission` se samostatným oprávněním `jobs.assign_workers`. Aktivní členové firmy lze přiřadit k zakázce; odebrání ukončuje přiřazení přes `valid_to` a zachovává historii. Obě operace jsou tenantově omezené a auditované. Kontrola CI je navázána na commit s touto funkcí.
 
 ## Bezpečnost zákaznických kontaktů
 
