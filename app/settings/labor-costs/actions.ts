@@ -31,7 +31,6 @@ export async function createLaborCostRate(formData: FormData) {
       });
       if (!member) throw new Error("Pracovník není aktivním členem této firmy.");
     }
-    await tx.$executeRaw`SELECT id FROM companies WHERE id = ${context.membership.company_id}::uuid FOR UPDATE`;
     await tx.laborCostRate.create({
       data: {
         id,
