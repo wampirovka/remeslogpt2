@@ -157,6 +157,39 @@ BEGIN
     RAISE EXCEPTION 'Expected stock after returns 8 pcs / 210 CZK, got % / %', balance, cost;
   END IF;
 
+  -- Inventurní příjem s oceněním navýší sklad i hodnotu; inventurní výdej použije vážený průměr.
+  movement := '00000000-0000-0000-0000-000000000937';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'adjustment_in', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, direction, quantity, cost_total_czk)
+  VALUES ('00000000-0000-0000-0000-000000000938', company, movement, material2, location, 'in', 2, 60);
+
+  movement := '00000000-0000-0000-0000-000000000939';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'adjustment_out', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, direction, quantity)
+  VALUES ('00000000-0000-0000-0000-000000000940', company, movement, material2, location, 'out', 1);
+  SELECT cost_total_czk INTO cost FROM stock_movement_lines
+  WHERE company_id = company AND id = '00000000-0000-0000-0000-000000000940';
+  IF cost <> 27 THEN RAISE EXCEPTION 'Expected adjustment-out cost 27 CZK, got %', cost; END IF;
+  SELECT quantity_on_hand, value_on_hand_czk INTO balance, cost
+  FROM stock_valuation_balances
+  WHERE company_id = company AND material_id = material2 AND location_id = location;
+  IF balance <> 9 OR cost <> 243 THEN
+    RAISE EXCEPTION 'Expected adjusted stock 9 pcs / 243 CZK, got % / %', balance, cost;
+  END IF;
+
+  -- Inventurní výdej nesmí vytvořit záporný sklad.
+  BEGIN
+    movement := '00000000-0000-0000-0000-000000000941';
+    INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+    VALUES (movement, company, 'adjustment_out', owner_membership);
+    INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, direction, quantity)
+    VALUES ('00000000-0000-0000-0000-000000000942', company, movement, material, location, 'out', 5);
+    RAISE EXCEPTION 'Negative inventory adjustment unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL;
+  END;
+
   BEGIN
     UPDATE stock_movements SET note = 'tampered' WHERE company_id = company AND id = movement;
     RAISE EXCEPTION 'Stock movement UPDATE unexpectedly succeeded';
