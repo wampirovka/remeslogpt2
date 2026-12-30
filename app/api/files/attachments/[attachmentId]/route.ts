@@ -48,7 +48,7 @@ export async function GET(
       headers: {
         "Content-Type": attachment.file.mime_type,
         "Content-Length": attachment.file.size_bytes.toString(),
-        "Content-Disposition": "attachment; filename=\"soubor\"; filename*=UTF-8''${encodeURIComponent(filename)}",
+        "Content-Disposition": "attachment; filename=\\\"soubor\\\"; filename*=UTF-8" + String.fromCharCode(39,39) + encodeURIComponent(filename),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store, max-age=0",
         "Pragma": "no-cache",
