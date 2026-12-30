@@ -90,3 +90,17 @@ Customer může vidět pouze Job s odpovídajícím company_id + customer_id. Ar
 - Dva souběžné pokusy o použití tokenu mohou uspět maximálně jednou.
 - Nepublikované deníkové položky a přílohy nejsou dostupné přes UI, API ani přímý endpoint.
 - Zákazník nemůže otevřít interní purchase documents, work logs, billing exports ani audit.
+
+
+## Rozhodnutí zákazníka o nabídce – datová vrstva V1
+
+Migrace `0026_offer_customer_decisions` přidává append-only tabulku `offer_decisions`. Každé rozhodnutí:
+- odkazuje na konkrétní publikovanou verzi nabídky, nikoliv pouze na hlavičku nabídky;
+- je svázáno s aktivní `CustomerPortalIdentity` stejného zákazníka jako zakázka;
+- smí se týkat pouze nejnovější publikované verze a neprošlé nabídky;
+- je jedinečné pro verzi nabídky; pozdější verze může mít vlastní rozhodnutí;
+- nelze upravit ani smazat.
+
+Databázový trigger zamyká nabídku při vložení rozhodnutí, ověřuje identitu, zákazníka, publikaci, aktuálnost verze a expiraci. Tím se serializuje rozhodnutí proti souběžnému vytvoření nové verze.
+
+**Záměrné omezení této etapy:** `remeslo_app` má zatím pouze SELECT. Zákaznický zápis není povolen, dokud nebude hotový samostatný portálový DB kontext a guard s ověřenou Better Auth session, ověřeným e-mailem a zákaznickým RLS scope. Není tedy možné vydávat tuto migraci za hotové zákaznické schvalování v UI. GET nikdy nebude spotřebovávat přístupový token; rozhodnutí bude explicitní POST s ochranou proti opakování.
