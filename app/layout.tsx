@@ -1,8 +1,14 @@
-export const metadata = { title: "Řemeslo" };
+import "./globals.css";
+
+export const metadata = {
+  title: "Řemeslo",
+  description: "Provozní systém pro řemeslné firmy",
+};
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="cs">
-      <body style={{ fontFamily: "system-ui, sans-serif", maxWidth: 640, margin: "0 auto", padding: 16 }}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
