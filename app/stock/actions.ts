@@ -148,9 +148,12 @@ export async function recordJobStockMovement(formData: FormData) {
   if (movementType !== "consumption" && movementType !== "return") throw new Error("Neplatný typ skladového pohybu.");
   const context = await requirePermission(movementType === "consumption" ? "stock.consume" : "stock.return");
   const jobId = String(formData.get("job_id") ?? "");
-  const materialId = String(formData.get("material_id") ?? "");
+  const submittedMaterialId = String(formData.get("material_id") ?? "");
+  const sourceLineId = String(formData.get("consumption_line_id") ?? "");
   const quantityValue = String(formData.get("quantity") ?? "");
-  if (!UUID.test(jobId) || !UUID.test(materialId)) throw new Error("Vyberte platnou zakázku a materiál.");
+  if (!UUID.test(jobId)) throw new Error("Vyberte platnou zakázku.");
+  if (movementType === "consumption" && !UUID.test(submittedMaterialId)) throw new Error("Vyberte platný materiál.");
+  if (movementType === "return" && !UUID.test(sourceLineId)) throw new Error("Vyberte původní spotřebu, ze které materiál vracíte.");
   const quantityScaled = fixedToScaled(quantityValue, 3);
   if (quantityScaled <= BigInt(0)) throw new Error("Množství musí být větší než nula.");
 
@@ -164,16 +167,38 @@ export async function recordJobStockMovement(formData: FormData) {
       select: { id: true, job_number: true },
     });
     if (!job) throw new Error("Zakázka neexistuje nebo k ní nemáte přístup.");
-    const material = await tx.material.findFirst({
-      where: { id: materialId, company_id: context.membership.company_id, is_active: true },
-      select: { id: true, unit: true },
-    });
-    if (!material) throw new Error("Materiál neexistuje nebo je neaktivní.");
-    const locationId = await tx.stockLocation.findFirst({
-      where: { company_id: context.membership.company_id, is_default: true },
-      select: { id: true },
-    });
-    if (!locationId) throw new Error("Hlavní sklad zatím neobsahuje žádný materiál.");
+    let materialId = submittedMaterialId;
+    let unitSnapshot: string | null = null;
+    let locationId: string;
+    if (movementType === "return") {
+      const source = await tx.stockMovementLine.findFirst({
+        where: {
+          id: sourceLineId,
+          company_id: context.membership.company_id,
+          job_id: jobId,
+          direction: "out",
+          movement: { movement_type: "consumption" },
+        },
+        select: { material_id: true, location_id: true, unit_snapshot: true },
+      });
+      if (!source) throw new Error("Původní spotřeba neexistuje nebo nepatří k této zakázce.");
+      materialId = source.material_id;
+      locationId = source.location_id;
+      unitSnapshot = source.unit_snapshot;
+    } else {
+      const material = await tx.material.findFirst({
+        where: { id: materialId, company_id: context.membership.company_id, is_active: true },
+        select: { id: true, unit: true },
+      });
+      if (!material) throw new Error("Materiál neexistuje nebo je neaktivní.");
+      unitSnapshot = material.unit;
+      const location = await tx.stockLocation.findFirst({
+        where: { company_id: context.membership.company_id, is_default: true },
+        select: { id: true },
+      });
+      if (!location) throw new Error("Hlavní sklad zatím neobsahuje žádný materiál.");
+      locationId = location.id;
+    }
     const movementId = randomUUID();
     await tx.stockMovement.create({
       data: {
@@ -182,9 +207,10 @@ export async function recordJobStockMovement(formData: FormData) {
         note: movementType === "consumption" ? `Spotřeba na zakázce ${job.job_number}` : `Vrácení ze zakázky ${job.job_number}`,
         lines: { create: [{
           id: randomUUID(),
-          material_id: materialId, location_id: locationId.id, job_id: jobId,
+          material_id: materialId, location_id: locationId, job_id: jobId,
           direction: movementType === "consumption" ? "out" : "in",
-          quantity: scaledToString(quantityScaled, 3), unit_snapshot: material.unit,
+          quantity: scaledToString(quantityScaled, 3), unit_snapshot: unitSnapshot,
+          ...(movementType === "return" ? { reverses_line_id: sourceLineId } : {}),
         }] },
       },
     });
