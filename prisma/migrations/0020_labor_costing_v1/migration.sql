@@ -32,6 +32,8 @@ CREATE UNIQUE INDEX labor_cost_rates_member_effective_uq
   ON labor_cost_rates(company_id, membership_id, effective_from) WHERE membership_id IS NOT NULL;
 CREATE INDEX labor_cost_rates_lookup_idx
   ON labor_cost_rates(company_id, membership_id, effective_from DESC);
+CREATE INDEX labor_cost_rates_company_id_effective_from_idx
+  ON labor_cost_rates(company_id, effective_from);
 
 ALTER TABLE labor_cost_rates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE labor_cost_rates FORCE ROW LEVEL SECURITY;
