@@ -128,3 +128,14 @@ Implementováno:
 **Zbývající omezení:** veřejná registrace Better Auth je stále vypnutá a účty zakládá správce. Zákazník tedy musí mít již existující účet s ověřeným e-mailem. Chybí automatické e-mailové doručování, rate limiting, publikace deníku a příloh a detailní zákaznická komunikace. Přístup k portálu není produkčně připraven, dokud nebudou doplněny tyto provozní ochrany a integrační testy souběžného uplatnění tokenu.
 
 GET nikdy nespotřebovává přístupový token; rozhodnutí nabídky je explicitní POST svázaný s přesnou publikovanou verzí.
+
+
+## Zveřejnění stavebního deníku
+
+- Firemní uživatel s oprávněním `jobs.diary.edit` může u jednotlivého zápisu samostatně zapnout nebo vypnout viditelnost zákazníkovi.
+- Nové zápisy jsou ve výchozím stavu neveřejné. Zákazník uvidí pouze aktuální revizi výslovně zveřejněného zápisu.
+- Fotografie a soubory mají vlastní příznak `customer_visible`; zákazník uvidí pouze přílohy, které jsou zveřejněné samostatně a patří ke zveřejněnému zápisu.
+- Portálové čtení ověřuje aktivní identitu zákazníka pro konkrétního zákazníka a zakázku. Přímé tabulkové čtení není zákazníkovi uděleno.
+- Stahování a náhledy souborů používají oddělenou databázovou funkci, která vrací metadata pouze při současném splnění obou příznaků viditelnosti a aktivního přístupu. Soubory zůstávají v privátním úložišti.
+- Zveřejnění a skrytí zápisu se zapisuje do auditního logu. Změny viditelnosti příloh se již auditují samostatně.
+- Zákazník nevidí interní zápisy ani přílohy, které firma výslovně nezveřejnila.
