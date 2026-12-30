@@ -27,7 +27,8 @@ function optionalCzkCost(value: string): string | null {
   if (!/^\\d{1,12}(?:\\.\\d{1,2})?$/.test(normalized)) {
     throw new Error("Oceňovací hodnota musí být částka v CZK s nejvýše dvěma desetinnými místy.");
   }
-  const scaled = fixedToScaled(normalized, 2);
+  const [whole, fraction = ""] = normalized.split(".");
+  const scaled = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0"));
   if (scaled > BigInt("99999999999999")) throw new Error("Oceňovací hodnota je příliš vysoká.");
   return scaledToString(scaled, 2);
 }
