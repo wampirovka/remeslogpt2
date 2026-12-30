@@ -1,0 +1,174 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requirePermission } from "../../lib/session";
+import { withContext } from "../../lib/db";
+import { recordAuditEvent } from "../../lib/audit";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function fixedToScaled(value: string, scale: number): bigint {
+  const pattern = new RegExp(`^\\d{1,11}(?:\\.\\d{1,${scale}})?$`);
+  if (!pattern.test(value)) throw new Error("Zadejte platné množství s nejvýše třemi desetinnými místy.");
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole) * (BigInt(10) ** BigInt(scale)) + BigInt(fraction.padEnd(scale, "0"));
+}
+function scaledToString(value: bigint, scale: number) {
+  const base = BigInt(10) ** BigInt(scale);
+  return `${value / base}.${String(value % base).padStart(scale, "0")}`;
+}
+async function ensureDefaultLocation(tx: Parameters<Parameters<typeof withContext>[2]>[0], companyId: string) {
+  await tx.$executeRaw`
+    INSERT INTO stock_locations (id, company_id, name, is_default)
+    VALUES (${randomUUID()}::uuid, ${companyId}::uuid, 'Hlavní sklad', true)
+    ON CONFLICT (company_id, name) DO NOTHING
+  `;
+  const location = await tx.stockLocation.findFirst({
+    where: { company_id: companyId, is_default: true },
+    select: { id: true },
+  });
+  if (!location) throw new Error("Nepodařilo se připravit hlavní sklad.");
+  return location.id;
+}
+
+export async function createMaterial(formData: FormData) {
+  const context = await requirePermission("stock.manage");
+  const name = String(formData.get("name") ?? "").trim();
+  const unit = String(formData.get("unit") ?? "").trim();
+  if (!name || name.length > 200 || unit.length > 20) throw new Error("Zadejte název materiálu (max. 200 znaků) a platnou jednotku.");
+  const id = randomUUID();
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    await tx.material.create({ data: { id, company_id: context.membership.company_id, name, unit: unit || null } });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id, userId: context.user.id,
+      action: "stock.material_created", entity: "material", entityId: id,
+      data: { name, unit: unit || null },
+    });
+  });
+  revalidatePath("/stock");
+  redirect("/stock?created=1");
+}
+
+export async function receivePurchaseItem(formData: FormData) {
+  const context = await requirePermission("stock.receive");
+  const itemId = String(formData.get("item_id") ?? "");
+  const materialId = String(formData.get("material_id") ?? "");
+  const quantityValue = String(formData.get("quantity") ?? "");
+  if (!UUID.test(itemId) || !UUID.test(materialId)) throw new Error("Vyberte platnou položku nákupu a materiál.");
+  const quantityScaled = fixedToScaled(quantityValue, 3);
+  if (quantityScaled <= BigInt(0)) throw new Error("Množství musí být větší než nula.");
+
+  const documentId = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string; document_id: string; quantity: string; material_id: string | null; status: string; unit: string | null }>>`
+      SELECT pi.id::text, pi.document_id::text, pi.quantity::text, pi.material_id::text, pd.status::text, pi.unit
+      FROM purchase_items pi
+      JOIN purchase_documents pd ON pd.company_id = pi.company_id AND pd.id = pi.document_id
+      WHERE pi.company_id = ${context.membership.company_id}::uuid AND pi.id = ${itemId}::uuid
+      FOR UPDATE OF pi
+    `;
+    const item = locked[0];
+    if (!item || item.status !== "recorded") throw new Error("Položka nákupního dokladu neexistuje nebo je stornovaná.");
+    if (item.material_id && item.material_id !== materialId) throw new Error("Tato položka nákupu už je propojena s jiným materiálem.");
+    const material = await tx.material.findFirst({
+      where: { id: materialId, company_id: context.membership.company_id, is_active: true },
+      select: { id: true, unit: true },
+    });
+    if (!material) throw new Error("Materiál neexistuje nebo je neaktivní.");
+    if (!item.material_id) {
+      await tx.purchaseItem.update({ where: { company_id_id: { company_id: context.membership.company_id, id: itemId } }, data: { material_id: materialId } });
+    }
+    const locationId = await ensureDefaultLocation(tx, context.membership.company_id);
+    const received = await tx.$queryRaw<Array<{ quantity: string }>>`
+      SELECT COALESCE(SUM(sml.quantity), 0)::text AS quantity
+      FROM stock_movement_lines sml
+      JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
+      WHERE sml.company_id = ${context.membership.company_id}::uuid
+        AND sml.purchase_item_id = ${itemId}::uuid AND sm.movement_type = 'receipt'
+    `;
+    const alreadyReceived = fixedToScaled(received[0]?.quantity ?? "0", 3);
+    const ordered = fixedToScaled(item.quantity, 3);
+    if (alreadyReceived + quantityScaled > ordered) throw new Error("Příjem by překročil množství uvedené na nákupním dokladu.");
+    const movementId = randomUUID();
+    await tx.stockMovement.create({
+      data: {
+        id: movementId, company_id: context.membership.company_id,
+        movement_type: "receipt", created_by: context.membership.id,
+        note: `Příjem z nákupního dokladu ${item.document_id}`,
+        lines: { create: [{
+          id: randomUUID(), company_id: context.membership.company_id,
+          material_id: materialId, location_id: locationId,
+          purchase_item_id: itemId, direction: "in",
+          quantity: scaledToString(quantityScaled, 3), unit_snapshot: material.unit ?? item.unit,
+        }] },
+      },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id, userId: context.user.id,
+      action: "stock.purchase_received", entity: "stock_movement", entityId: movementId,
+      data: { itemId, materialId, quantity: scaledToString(quantityScaled, 3), documentId: item.document_id },
+    });
+    return item.document_id;
+  });
+  revalidatePath("/stock");
+  revalidatePath("/purchases/" + documentId);
+  redirect("/purchases/" + documentId + "?received=1");
+}
+
+export async function recordJobStockMovement(formData: FormData) {
+  const movementType = String(formData.get("movement_type") ?? "");
+  if (movementType !== "consumption" && movementType !== "return") throw new Error("Neplatný typ skladového pohybu.");
+  const context = await requirePermission(movementType === "consumption" ? "stock.consume" : "stock.return");
+  const jobId = String(formData.get("job_id") ?? "");
+  const materialId = String(formData.get("material_id") ?? "");
+  const quantityValue = String(formData.get("quantity") ?? "");
+  if (!UUID.test(jobId) || !UUID.test(materialId)) throw new Error("Vyberte platnou zakázku a materiál.");
+  const quantityScaled = fixedToScaled(quantityValue, 3);
+  if (quantityScaled <= BigInt(0)) throw new Error("Množství musí být větší než nula.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAllJobs = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const job = await tx.job.findFirst({
+      where: {
+        id: jobId, company_id: context.membership.company_id, archived_at: null,
+        ...(canViewAllJobs ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+      },
+      select: { id: true, job_number: true },
+    });
+    if (!job) throw new Error("Zakázka neexistuje nebo k ní nemáte přístup.");
+    const material = await tx.material.findFirst({
+      where: { id: materialId, company_id: context.membership.company_id, is_active: true },
+      select: { id: true, unit: true },
+    });
+    if (!material) throw new Error("Materiál neexistuje nebo je neaktivní.");
+    const locationId = await tx.stockLocation.findFirst({
+      where: { company_id: context.membership.company_id, is_default: true },
+      select: { id: true },
+    });
+    if (!locationId) throw new Error("Hlavní sklad zatím neobsahuje žádný materiál.");
+    const movementId = randomUUID();
+    await tx.stockMovement.create({
+      data: {
+        id: movementId, company_id: context.membership.company_id,
+        movement_type: movementType, created_by: context.membership.id,
+        note: movementType === "consumption" ? `Spotřeba na zakázce ${job.job_number}` : `Vrácení ze zakázky ${job.job_number}`,
+        lines: { create: [{
+          id: randomUUID(), company_id: context.membership.company_id,
+          material_id: materialId, location_id: locationId.id, job_id: jobId,
+          direction: movementType === "consumption" ? "out" : "in",
+          quantity: scaledToString(quantityScaled, 3), unit_snapshot: material.unit,
+        }] },
+      },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id, userId: context.user.id,
+      action: movementType === "consumption" ? "stock.material_consumed" : "stock.material_returned",
+      entity: "stock_movement", entityId: movementId,
+      data: { jobId, materialId, quantity: scaledToString(quantityScaled, 3), movementType },
+    });
+  });
+  revalidatePath("/stock");
+  revalidatePath("/jobs/" + jobId);
+  redirect("/jobs/" + jobId + "?stock=updated");
+}
