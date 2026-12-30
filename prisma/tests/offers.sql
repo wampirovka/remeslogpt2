@@ -15,7 +15,10 @@ BEGIN
   VALUES(v,c,o,1,'Základní nabídka',CURRENT_DATE,'{}','{}',m);
   INSERT INTO offer_items(id,company_id,version_id,description,quantity,unit_price,line_total)
   VALUES(i,c,v,'Montáž',1,12500,12500);
-  -- Drafts must remain editable, including recalculated totals.
+  -- Drafts must remain editable, including adding/removing items and recalculated totals.
+  INSERT INTO offer_items(id,company_id,version_id,description,quantity,unit_price,line_total)
+  VALUES('00000000-0000-0000-0000-000000000807',c,v,'Doplňková práce',1,500,500);
+  DELETE FROM offer_items WHERE id='00000000-0000-0000-0000-000000000807';
   UPDATE offer_versions SET title='Aktualizovaná nabídka',subtotal=12500,total=12500 WHERE id=v;
   BEGIN
     INSERT INTO offer_versions(id,company_id,offer_id,version_number,status,title,issued_on,customer_snapshot,company_snapshot,created_by,published_at,published_by)
