@@ -79,6 +79,9 @@ jobs:
       - name: Verify offer invariants
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/offers.sql
 
+      - name: Verify customer portal invitation invariants
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/customer-portal-invites.sql
+
       - name: Validate Prisma schema
         run: npx prisma validate
 
