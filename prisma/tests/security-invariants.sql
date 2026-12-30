@@ -159,9 +159,30 @@ BEGIN
     RAISE EXCEPTION 'Portal role must use scoped offer functions and must not execute the unbound decision overload';
   END IF;
 
-  IF NOT has_function_privilege('remeslo_app', 'portal_create_access_token(uuid,character varying,character,timestamp with time zone)', 'EXECUTE')
-     OR NOT has_function_privilege('remeslo_app', 'portal_redeem_access_token(character)', 'EXECUTE')
-     OR NOT has_function_privilege('remeslo_app', 'portal_customer_overview()', 'EXECUTE') THEN
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_create_access_token'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_redeem_access_token'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_customer_overview'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_revoke_access_token'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     ) THEN
     RAISE EXCEPTION 'Portal invitation and overview entry points must be executable by the application role';
   END IF;
 END $$;
