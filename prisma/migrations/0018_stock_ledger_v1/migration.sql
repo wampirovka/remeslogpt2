@@ -28,6 +28,7 @@ CREATE TABLE stock_locations (
   CONSTRAINT stock_locations_name_chk CHECK (length(btrim(name)) > 0)
 );
 CREATE UNIQUE INDEX stock_locations_one_default_uq ON stock_locations(company_id) WHERE is_default;
+CREATE INDEX stock_locations_company_default_idx ON stock_locations(company_id, is_default);
 
 ALTER TABLE purchase_items ADD COLUMN material_id uuid;
 ALTER TABLE purchase_items ADD CONSTRAINT purchase_item_material_fk
