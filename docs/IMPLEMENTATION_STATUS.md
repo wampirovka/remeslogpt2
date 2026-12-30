@@ -3,7 +3,7 @@
 ## Ověřený stav CI
 
 Poslední kompletní běh ověřující zákazníky a zakázky:
-https://github.com/wampirovka/remeslogpt2/actions/runs/52650338879
+https://github.com/wampirovka/remeslogpt2/actions/runs/52650812756
 
 Výsledek: SUCCESS.
 
