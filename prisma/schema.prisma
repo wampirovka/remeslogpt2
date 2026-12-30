@@ -96,12 +96,14 @@ model Role {
   id              String           @id @default(uuid(7)) @db.Uuid
   company_id      String           @db.Uuid
   name            String
+  system_key      String?
   company         Company          @relation(fields: [company_id], references: [id])
   rolePermissions RolePermission[]
   memberships     Membership[]
 
   @@unique([company_id, id])
   @@unique([company_id, name])
+  @@unique([company_id, system_key])
   @@map("roles")
 }
 
