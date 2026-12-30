@@ -12,7 +12,16 @@ export default async function NewJobPage() {
     tx.customer.findMany({
       where: { company_id: context.membership.company_id, archived_at: null },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, type: true },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        customerAddresses: {
+          where: { type: "site" },
+          orderBy: { city: "asc" },
+          select: { id: true, street: true, city: true, zip: true, country: true },
+        },
+      },
     }),
   );
 
@@ -36,6 +45,19 @@ export default async function NewJobPage() {
                 {customer.name} · {customer.type === "company" ? "firma" : "osoba"}
               </option>
             ))}
+          </select>
+        </label>
+        <label>
+          Realizační adresa (volitelné)
+          <select name="site_address_id" defaultValue="" style={{ display: "block", width: "100%", padding: 10 }}>
+            <option value="">Bez vybrané adresy</option>
+            {customers.flatMap((customer) =>
+              customer.customerAddresses.map((address) => (
+                <option key={address.id} value={address.id}>
+                  {customer.name} · {address.street}, {address.zip} {address.city}, {address.country}
+                </option>
+              )),
+            )}
           </select>
         </label>
         <p>Zakázka bude založena ve stavu „Poptávka“ a dostane automatické číslo.</p>
