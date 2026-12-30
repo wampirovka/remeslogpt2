@@ -44,7 +44,6 @@ export async function createDiaryEntry(formData: FormData) {
         occurred_at: occurredAt,
         diaryEntryRevisions: {
           create: {
-            company_id: context.membership.company_id,
             revision: 1,
             text,
             edited_by: context.membership.id,
@@ -64,4 +63,65 @@ export async function createDiaryEntry(formData: FormData) {
 
   revalidatePath("/jobs/" + jobId);
   redirect("/jobs/" + jobId + "?diary=created");
+}
+
+export async function reviseDiaryEntry(formData: FormData) {
+  const context = await requirePermission("jobs.diary.edit");
+  const entryId = String(formData.get("entry_id") ?? "");
+  const jobId = String(formData.get("job_id") ?? "");
+  const expectedRevision = Number(formData.get("revision") ?? 0);
+  const text = String(formData.get("text") ?? "").trim();
+
+  if (!UUID.test(entryId) || !UUID.test(jobId)) throw new Error("Neplatný zápis deníku.");
+  if (!Number.isInteger(expectedRevision) || expectedRevision < 1) throw new Error("Neplatná verze zápisu.");
+  if (!text || text.length > 10000) throw new Error("Zápis musí mít 1 až 10 000 znaků.");
+
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+    const entry = await tx.diaryEntry.findFirst({
+      where: {
+        id: entryId,
+        company_id: context.membership.company_id,
+        job_id: jobId,
+        voided_at: null,
+        job: {
+          archived_at: null,
+          ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+        },
+      },
+      select: { id: true },
+    });
+    if (!entry) throw new Error("Zápis neexistuje nebo k němu nemáte přístup.");
+
+    const latest = await tx.diaryEntryRevision.findFirst({
+      where: { company_id: context.membership.company_id, entry_id: entryId },
+      orderBy: { revision: "desc" },
+      select: { revision: true },
+    });
+    if (!latest || latest.revision !== expectedRevision) {
+      throw new Error("Zápis mezitím změnil někdo jiný. Obnovte stránku a zkuste to znovu.");
+    }
+
+    const nextRevision = expectedRevision + 1;
+    await tx.diaryEntryRevision.create({
+      data: {
+        company_id: context.membership.company_id,
+        entry_id: entryId,
+        revision: nextRevision,
+        text,
+        edited_by: context.membership.id,
+      },
+    });
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "job.diary_entry_revised",
+      entity: "diary_entry",
+      entityId: entryId,
+      data: { jobId, revision: nextRevision },
+    });
+  });
+
+  revalidatePath("/jobs/" + jobId);
+  redirect("/jobs/" + jobId + "?diary=updated");
 }
