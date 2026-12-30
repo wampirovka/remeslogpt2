@@ -10,3 +10,9 @@ CREATE UNIQUE INDEX roles_company_id_system_key_key
 
 COMMENT ON COLUMN roles.system_key IS
   'Stabilní interní identifikátor systémové role; NULL označuje vlastní/legacy roli.';
+
+-- Aplikační role nesmí sama povyšovat membership na OWNER/ADMIN.
+-- Běžná aplikace smí spravovat pouze zobrazovaný název role.
+REVOKE INSERT, UPDATE ON roles FROM remeslo_app;
+GRANT SELECT ON roles TO remeslo_app;
+GRANT INSERT (id, company_id, name), UPDATE (name) ON roles TO remeslo_app;
