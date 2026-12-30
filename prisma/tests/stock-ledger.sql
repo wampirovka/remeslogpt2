@@ -64,8 +64,8 @@ BEGIN
     movement := '00000000-0000-0000-0000-000000000913';
     INSERT INTO stock_movements(id, company_id, movement_type, created_by)
     VALUES (movement, company, 'return', owner_membership);
-    INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity)
-    VALUES ('00000000-0000-0000-0000-000000000914', company, movement, material, location, job, 'in', 3);
+    INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity, reverses_line_id)
+    VALUES ('00000000-0000-0000-0000-000000000914', company, movement, material, location, job, 'in', 3, '00000000-0000-0000-0000-000000000912');
     RAISE EXCEPTION 'Excessive return unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE '23514' THEN NULL;
   END;
@@ -73,8 +73,8 @@ BEGIN
   movement := '00000000-0000-0000-0000-000000000915';
   INSERT INTO stock_movements(id, company_id, movement_type, created_by)
   VALUES (movement, company, 'return', owner_membership);
-  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity)
-  VALUES ('00000000-0000-0000-0000-000000000916', company, movement, material, location, job, 'in', 1);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity, reverses_line_id)
+  VALUES ('00000000-0000-0000-0000-000000000916', company, movement, material, location, job, 'in', 1, '00000000-0000-0000-0000-000000000912');
 
   SELECT SUM(CASE WHEN direction = 'in' THEN quantity ELSE -quantity END)
   INTO balance FROM stock_movement_lines
@@ -129,6 +129,32 @@ BEGIN
   WHERE company_id = company AND material_id = material2 AND location_id = location;
   IF balance <> 6 OR cost <> 157.50 THEN
     RAISE EXCEPTION 'Expected remaining stock 6 pcs / 157.50 CZK, got % / %', balance, cost;
+  END IF;
+
+  -- Linked partial returns restore the exact original issue cost, including rounding residue.
+  movement := '00000000-0000-0000-0000-000000000933';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'return', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity, reverses_line_id)
+  VALUES ('00000000-0000-0000-0000-000000000934', company, movement, material2, location, job, 'in', 1, '00000000-0000-0000-0000-000000000932');
+  SELECT cost_total_czk INTO cost FROM stock_movement_lines
+  WHERE company_id = company AND id = '00000000-0000-0000-0000-000000000934';
+  IF cost <> 26.25 THEN RAISE EXCEPTION 'Expected first return valuation 26.25 CZK, got %', cost; END IF;
+
+  movement := '00000000-0000-0000-0000-000000000935';
+  INSERT INTO stock_movements(id, company_id, movement_type, created_by)
+  VALUES (movement, company, 'return', owner_membership);
+  INSERT INTO stock_movement_lines(id, company_id, movement_id, material_id, location_id, job_id, direction, quantity, reverses_line_id)
+  VALUES ('00000000-0000-0000-0000-000000000936', company, movement, material2, location, job, 'in', 1, '00000000-0000-0000-0000-000000000932');
+  SELECT cost_total_czk INTO cost FROM stock_movement_lines
+  WHERE company_id = company AND id = '00000000-0000-0000-0000-000000000936';
+  IF cost <> 26.25 THEN RAISE EXCEPTION 'Expected final return valuation 26.25 CZK, got %', cost; END IF;
+
+  SELECT quantity_on_hand, value_on_hand_czk INTO balance, cost
+  FROM stock_valuation_balances
+  WHERE company_id = company AND material_id = material2 AND location_id = location;
+  IF balance <> 8 OR cost <> 210 THEN
+    RAISE EXCEPTION 'Expected stock after returns 8 pcs / 210 CZK, got % / %', balance, cost;
   END IF;
 
   BEGIN
