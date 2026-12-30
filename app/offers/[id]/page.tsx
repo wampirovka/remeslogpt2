@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withContext } from "../../../lib/db";
 import { requireMembership } from "../../../lib/session";
-import { addOfferItem, deleteOfferItem, publishOffer } from "../actions";
+import { addOfferItem, createOfferRevision, deleteOfferItem, publishOffer } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function OfferDetailPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{item?:string;published?:string}>}) {
+export default async function OfferDetailPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{item?:string;published?:string;version?:string}>}) {
   const context=await requireMembership();
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
@@ -24,7 +24,7 @@ export default async function OfferDetailPage({params,searchParams}:{params:Prom
   return <main className="app-shell">
     <header className="app-header"><div><div className="eyebrow">NABÍDKA {offer.offer_number}</div><h1>{latest?.title??offer.offer_number}</h1><p className="muted">{offer.job.job_number} · {offer.job.title} · {offer.job.customer.name}</p></div><Link className="subtle-link" href="/offers">← Zpět na nabídky</Link></header>
     {params2.item==="added"&&<p role="status">Položka byla přidána.</p>}{params2.item==="removed"&&<p role="status">Položka byla odebrána a součet přepočítán.</p>}
-    {params2.published==="1"&&<p role="status">Verze nabídky byla publikována.</p>}
+    {params2.published==="1"&&<p role="status">Verze nabídky byla publikována.</p>}{params2.version==="created"&&<p role="status">Nový koncept byl vytvořen z poslední publikované verze včetně položek.</p>}
     <section className="metric-grid">
       <article className="metric-card"><span>Stav</span><strong>{offer.status==="draft"?"Rozpracovaná":offer.status==="sent"?"Odeslaná":offer.status}</strong><small>Číslo {offer.offer_number}</small></article>
       <article className="metric-card"><span>Aktuální verze</span><strong>{latest?.version_number??0}</strong><small>{latest?.status==="published"?"Publikovaná":"Koncept"}</small></article>
@@ -40,6 +40,14 @@ export default async function OfferDetailPage({params,searchParams}:{params:Prom
         <label>Cena za jednotku (Kč)<input name="unit_price" type="number" min="0" step="0.0001" required/></label>
         <label>Sleva (%)<input name="discount_percent" type="number" min="0" max="100" step="0.01" defaultValue="0"/></label>
         <button className="primary-button" type="submit">Přidat položku</button>
+      </form>
+    </section>}
+    {!draft&&latest?.status==="published"&&canManage&&<section className="dashboard-section">
+      <div className="section-heading"><div><div className="eyebrow">DALŠÍ ÚPRAVA</div><h2>Vytvořit novou verzi</h2></div></div>
+      <p className="muted">Vytvoří nový upravitelný koncept z poslední publikované verze. Původní verze zůstane beze změny.</p>
+      <form action={createOfferRevision}>
+        <input type="hidden" name="offer_id" value={offer.id}/>
+        <button className="primary-button" type="submit">Vytvořit další verzi</button>
       </form>
     </section>}
     {latest&&<section className="dashboard-section">
