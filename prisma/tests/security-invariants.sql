@@ -46,6 +46,17 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must not physically delete customer contacts';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policies
+     WHERE schemaname = 'public'
+       AND tablename = 'customer_portal_identities'
+       AND policyname = 'tenant'
+       AND coalesce(qual, '') ILIKE '%app_user%'
+  ) THEN
+    RAISE EXCEPTION 'Portal identity RLS must not grant cross-company access by app.user_id alone';
+  END IF;
+
   IF NOT has_table_privilege('remeslo_web', 'customer_portal_identities', 'SELECT')
      OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'INSERT')
      OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'UPDATE')
