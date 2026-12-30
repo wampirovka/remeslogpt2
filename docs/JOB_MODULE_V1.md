@@ -44,11 +44,20 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 - Auditní událost `job.updated` se zapisuje ve stejné transakci.
 - Zákazník a jeho snapshot se v této verzi nemění; změna zákazníka vyžaduje samostatné rozhodnutí a postup pro návazné záznamy.
 
+## Přiřazování pracovníků
+
+- Přehled aktuálně přiřazených členů firmy u zakázky.
+- Přiřazení pouze aktivního členství ve stejné firmě.
+- Odebrání pracovníka ukončí přiřazení nastavením `valid_to`; záznam se nemaže, takže historie zůstává.
+- Samostatné oprávnění `jobs.assign_workers`.
+- Obě operace kontrolují přístup k zakázce, tenant kontext a zapisují auditní událost ve stejné transakci.
+- Databázový částečný unikátní index brání duplicitnímu aktivnímu přiřazení.
+
 ## Co zatím chybí
 
 - Změna zákazníka zakázky a řízené opravy jeho snapshotu.
 - Striktní pravidla povolených přechodů stavů; první verze zatím umožňuje vybrat libovolný známý stav a vždy zachová historii.
-- Přiřazování pracovníků.
+- Plánování a termíny.
 - Termíny, úkoly a plánování.
 - Úprava realizační adresy a řízená oprava jejího snapshotu.
 - Nabídky, kalkulace a verzování.
