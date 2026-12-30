@@ -36,7 +36,7 @@ To je první ověřený běh od databázové migrace až po produkční build. P
 - Přihlášení a výběr aktivní firmy.
 - Přehled zakázek s omezením podle členství/přiřazení.
 - Zákazníci: seznam, založení, detail, editace a archivace.
-- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, počáteční historie stavu a audit.
+- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, detail zakázky, historie stavů a auditovaná změna stavu s kontrolou verze a přiřazení.
 - Číselná řada zakázek se atomicky srovnává i s existujícími/importovanými čísly.
 - Zákaznické a zakázkové operace používají server-side oprávnění a tenant transakční kontext.
 
