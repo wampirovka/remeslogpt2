@@ -12,7 +12,7 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 - Automatické číslo ve formátu `YYYY-NNN`.
 - Číselná řada je oddělená podle firmy a roku.
 - Atomická alokace přes PostgreSQL upsert; existující/importovaná čísla se zohlední před přidělením dalšího.
-- Snapshot zákazníka v okamžiku založení zakázky.
+- Snapshot zákazníka v okamžiku založení zakázky.\n- Volitelný výběr realizační adresy patřící vybranému zákazníkovi.\n- Realizační adresa se ukládá jako samostatná vazba i neměnný snapshot; formulář filtruje adresy podle vybraného zákazníka.
 - Počáteční stav `inquiry` (Poptávka) a záznam v historii stavů.
 - Auditní událost `job.created` ve stejné transakci.
 - Server-side oprávnění `jobs.create` a tenant kontext přes ověřené členství.
@@ -21,7 +21,7 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 
 ## Soubory
 
-- `app/jobs/new/page.tsx` – formulář nové zakázky.
+- `app/jobs/new/page.tsx` a `app/jobs/new/job-form.tsx` – formulář nové zakázky s filtrováním adres podle zákazníka.
 - `app/jobs/[id]/page.tsx` – tenantově omezený detail a historie stavů.
 - `app/jobs/actions.ts` – transakční vytvoření a změna stavu.
 - `app/page.tsx` – přehled, odkazy na detail a vytvoření.
@@ -42,7 +42,7 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 - Striktní pravidla povolených přechodů stavů; první verze zatím umožňuje vybrat libovolný známý stav a vždy zachová historii.
 - Přiřazování pracovníků.
 - Termíny, úkoly a plánování.
-- Výběr realizační adresy a snapshot místa realizace.
+- Úprava realizační adresy a řízená oprava jejího snapshotu.
 - Nabídky, kalkulace a verzování.
 - Deník, práce, materiál, dokumenty a vyúčtování.
 
