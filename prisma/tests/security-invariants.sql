@@ -42,6 +42,10 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web should be able to manage role display names';
   END IF;
 
+  IF has_table_privilege('remeslo_web', 'customer_contacts', 'DELETE') THEN
+    RAISE EXCEPTION 'remeslo_web must not physically delete customer contacts';
+  END IF;
+
   IF has_table_privilege('remeslo_web', 'audit_logs', 'UPDATE')
      OR has_table_privilege('remeslo_web', 'audit_logs', 'DELETE')
      OR has_table_privilege('remeslo_web', 'audit_logs', 'TRUNCATE') THEN
@@ -51,7 +55,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','jobs','audit_logs']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
