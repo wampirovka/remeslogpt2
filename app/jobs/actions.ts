@@ -145,7 +145,13 @@ export async function changeJobStatus(formData: FormData) {
     if (job.status === nextStatus) throw new Error("Zakázka už je v tomto stavu.");
 
     const updated = await tx.job.updateMany({
-      where: { id, company_id: context.membership.company_id, version, archived_at: null },
+      where: {
+        id,
+        company_id: context.membership.company_id,
+        version,
+        archived_at: null,
+        ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+      },
       data: { status: nextStatus as "inquiry" | "planned" | "in_progress" | "done" | "ready_to_bill" | "closed" | "cancelled", version: { increment: 1 } },
     });
     if (updated.count !== 1) throw new Error("Zakázka byla mezitím změněna. Obnovte stránku.");
