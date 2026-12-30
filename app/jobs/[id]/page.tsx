@@ -7,6 +7,7 @@ import DiaryPanel from "./diary-panel";
 import WorkLogPanel from "./worklog-panel";
 import { recordJobStockMovement } from "../../stock/actions";
 import { saveJobCostPlanItem, deleteJobCostPlanItem, publishJobCostPlan } from "../cost-plan-actions";
+import { createJobDirectCost, voidJobDirectCost } from "../direct-cost-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ status?: string; updated?: string; workers?: string; diary?: string; stock?: string; costplan?: string }>;
+  searchParams: Promise<{ status?: string; updated?: string; workers?: string; diary?: string; stock?: string; costplan?: string; directcost?: string }>;
 }) {
   const context = await requireMembership();
   const { id } = await params;
