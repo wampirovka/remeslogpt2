@@ -113,6 +113,17 @@ Implementace nyní obsahuje:
 
 Původní tříargumentová funkce rozhodnutí je aplikační roli odebrána; povolena je pouze varianta svázaná s konkrétním ID publikované verze. Databázové migrace a základní testy nabídek procházejí CI; aplikační TypeScript kontrola je samostatný krok a musí projít před označením této části za ověřenou.
 
-**Zatím není hotové:** správa CustomerPortalIdentity ve firemním UI, bezpečné vydání/odvolání a atomické uplatnění jednorázového odkazu, přehled „Moje zakázky“, publikace deníku a příloh a odesílání pozvánek e-mailem. Aktivní identita proto musí být předem založena jiným ověřeným postupem. Žádné pozvánky se automaticky neposílají.
+## Pozvánky a přehled zákazníka – aplikační vrstva V1
 
-GET nikdy nespotřebovává přístupový token; rozhodnutí je explicitní POST. Před produkčním použitím je nutné doplnit integrační testy portálových funkcí a rate limiting.
+Implementováno:
+- Na kartě zákazníka lze vytvořit jednorázovou pozvánku pro konkrétní e-mail. Token má 32 náhodných bajtů, do databáze se ukládá pouze SHA-256 hash a platnost je 24 hodin.
+- Vydání i odvolání pozvánky kontroluje aktivní firemní Membership a oprávnění `customers.portal.manage` (OWNER/ADMIN mají standardní wildcard).
+- Pozvánku lze před použitím odvolat. Vydání, odvolání i uplatnění se zapisuje do append-only audit logu.
+- GET stránka pozvánky token nespotřebuje. Uplatnění je explicitní POST, který v databázové funkci zamkne token, ověří expiraci, odvolání, jednorázové použití, přihlášení a přesnou shodu ověřeného e-mailu.
+- Uplatnění vytvoří/aktivuje CustomerPortalIdentity. Deaktivovanou identitu nelze pozvánkou znovu aktivovat.
+- `portal_customer_overview()` vrací pouze zákazníky aktivních identit, jejich nearchivované zakázky a publikované nabídky. Stránka `/portal` zobrazuje přehled „Moje zakázky“.
+- Odkaz se zobrazí správci pouze při vytvoření. E-mailový provider zatím není připojen, takže firma musí odkaz zákazníkovi předat bezpečným kanálem.
+
+**Zbývající omezení:** veřejná registrace Better Auth je stále vypnutá a účty zakládá správce. Zákazník tedy musí mít již existující účet s ověřeným e-mailem. Chybí automatické e-mailové doručování, rate limiting, publikace deníku a příloh a detailní zákaznická komunikace. Přístup k portálu není produkčně připraven, dokud nebudou doplněny tyto provozní ochrany a integrační testy souběžného uplatnění tokenu.
+
+GET nikdy nespotřebovává přístupový token; rozhodnutí nabídky je explicitní POST svázaný s přesnou publikovanou verzí.
