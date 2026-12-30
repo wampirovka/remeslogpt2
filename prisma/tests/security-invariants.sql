@@ -52,6 +52,38 @@ BEGIN
   END LOOP;
 END $$;
 
+
+-- Trigger musí chránit audit i proti omylem udělenému právu DB ownera.
+BEGIN;
+INSERT INTO audit_logs(id, company_id, user_id, action, entity, entity_id)
+VALUES (
+  '00000000-0000-0000-0000-000000000999',
+  '00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000020',
+  'test.created',
+  'test',
+  '00000000-0000-0000-0000-000000000003'
+);
+DO $
+BEGIN
+  BEGIN
+    UPDATE audit_logs SET action = 'test.tampered'
+     WHERE id = '00000000-0000-0000-0000-000000000999';
+    RAISE EXCEPTION 'Audit UPDATE unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
+  BEGIN
+    DELETE FROM audit_logs
+     WHERE id = '00000000-0000-0000-0000-000000000999';
+    RAISE EXCEPTION 'Audit DELETE unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END $;
+ROLLBACK;
+
 -- Ověření, že aplikační login vidí pouze tenant z kontextu.
 BEGIN;
 SET LOCAL ROLE remeslo_web;
