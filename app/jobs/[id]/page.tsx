@@ -7,7 +7,7 @@ import DiaryPanel from "./diary-panel";
 import WorkLogPanel from "./worklog-panel";
 import { recordJobStockMovement } from "../../stock/actions";
 import { saveJobCostPlanItem, deleteJobCostPlanItem, publishJobCostPlan } from "../cost-plan-actions";
-import { createJobDirectCost, voidJobDirectCost } from "../direct-cost-actions";
+import { createJobDirectCost, voidJobDirectCost, importPurchaseAllocationAsDirectCost } from "../direct-cost-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -217,6 +217,20 @@ export default async function JobDetailPage({
     ORDER BY occurred_on DESC,created_at DESC
   `) : [];
 
+  const importablePurchaseAllocations = canManageCostPlan ? await withContext(context.user.id, context.membership.company_id, async (tx) => tx.$queryRaw<Array<{
+    allocation_id:string;item_name:string;amount_czk:string;supplier_name:string|null;issued_on:Date|null;document_number:string|null;
+  }>>`
+    SELECT a.id::text AS allocation_id,pi.name AS item_name,a.amount::text AS amount_czk,
+           pd.supplier_name,pd.issued_on,pd.supplier_document_number AS document_number
+    FROM purchase_item_allocations a
+    JOIN purchase_items pi ON pi.company_id=a.company_id AND pi.id=a.item_id
+    JOIN purchase_documents pd ON pd.company_id=pi.company_id AND pd.id=pi.document_id
+    WHERE a.company_id=${context.membership.company_id}::uuid AND a.job_id=${id}::uuid
+      AND pd.currency='CZK' AND pd.status='recorded' AND pi.material_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM job_direct_costs dc
+        WHERE dc.company_id=a.company_id AND dc.source_allocation_id=a.id)
+    ORDER BY pd.issued_on DESC NULLS LAST,pi.name
+  `) : [];
   const categoryComparison = latestPublishedPlan && canViewInternalCosts ? await withContext(context.user.id, context.membership.company_id, async (tx) => tx.$queryRaw<Array<{category:string;planned_czk:string;actual_czk:string|null}>>`
     WITH planned AS (
       SELECT category, SUM(quantity * unit_cost_czk)::numeric(14,2) AS amount
@@ -285,6 +299,7 @@ export default async function JobDetailPage({
       {query.costplan === "published" && <p role="status">Rozpočet byl publikován a uzamčen.</p>}
       {query.directcost === "created" && <p role="status">Přímý náklad byl zaevidován.</p>}
       {query.directcost === "voided" && <p role="status">Přímý náklad byl zneplatněn a zůstává v historii.</p>}
+      {query.directcost === "imported" && <p role="status">Náklad z nákupní alokace byl převzat do ekonomiky zakázky.</p>}
       {canViewCostPlan && <section className="purchase-section">
         <div className="section-heading"><div><div className="eyebrow">EKONOMIKA ZAKÁZKY</div><h2>Plánované náklady</h2></div></div>
         <p className="muted">Interní plán nákladů je oddělený od zákaznické nabídky, skutečné spotřeby a fakturace. Publikovaná verze se už neupravuje.</p>
@@ -317,6 +332,18 @@ export default async function JobDetailPage({
             <strong className="purchase-document-total">{Number(cost.amount_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong>
             {canManageCostPlan && !cost.voided_at && <form action={voidJobDirectCost} className="purchase-form-grid"><input type="hidden" name="job_id" value={id}/><input type="hidden" name="cost_id" value={cost.id}/><label>Důvod zneplatnění<input name="reason" required minLength={5} maxLength={900} placeholder="Proč záznam rušíte" /></label><button type="submit">Zneplatnit</button></form>}
           </div>)}
+          {importablePurchaseAllocations.length>0 && <div className="purchase-document-list">
+            <h4>Nepřevzaté alokace nákupů</h4>
+            <p className="muted">Převzít lze pouze položky služeb a ostatních nákupů v CZK. Materiál přiřazený ke skladu se započítá až při skutečné spotřebě, aby nevznikl dvojí náklad.</p>
+            {importablePurchaseAllocations.map((allocation)=><form action={importPurchaseAllocationAsDirectCost} className="purchase-form-grid" key={allocation.allocation_id}>
+              <input type="hidden" name="job_id" value={id}/><input type="hidden" name="allocation_id" value={allocation.allocation_id}/>
+              <strong>{allocation.item_name}</strong>
+              <small>{allocation.supplier_name ?? "Dodavatel neuveden"} · {allocation.document_number ?? "Bez čísla dokladu"} · {allocation.issued_on ? allocation.issued_on.toLocaleDateString("cs-CZ") : "Bez data"}</small>
+              <strong>{Number(allocation.amount_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong>
+              <label>Zařadit jako<select name="category"><option value="subcontract">Subdodávka</option><option value="transport">Doprava</option><option value="other">Ostatní</option></select></label>
+              <button type="submit">Převzít do skutečných nákladů</button>
+            </form>)}
+          </div>}
           <p><strong>Aktivní přímé náklady: {directCosts.filter((cost)=>!cost.voided_at).reduce((sum,cost)=>sum+Number(cost.amount_czk),0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong></p>
           {canManageCostPlan && <form action={createJobDirectCost} className="purchase-form-grid">
             <input type="hidden" name="job_id" value={id}/>
