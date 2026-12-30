@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { withContext } from "../../../lib/db";
+import { requireMembership } from "../../../lib/session";
+import { changeJobStatus } from "../actions";
+
+export const dynamic = "force-dynamic";
+
+const STATUS_LABELS: Record<string, string> = {
+  inquiry: "Poptávka",
+  planned: "Naplánováno",
+  in_progress: "Probíhá",
+  done: "Dokončeno",
+  ready_to_bill: "Připraveno k fakturaci",
+  closed: "Uzavřeno",
+  cancelled: "Zrušeno",
+};
+
+export default async function JobDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const context = await requireMembership();
+  const { id } = await params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
+
+  const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+  const job = await withContext(context.user.id, context.membership.company_id, (tx) =>
+    tx.job.findFirst({
+      where: {
+        id,
+        company_id: context.membership.company_id,
+        archived_at: null,
+        ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
+      },
+      include: {
+        customer: true,
+        jobStatusHistories: {
+          orderBy: { changed_at: "desc" },
+          include: { author: { include: { user: true } } },
+        },
+      },
+    }),
+  );
+  if (!job) notFound();
+
+  const query = await searchParams;
+  const canChangeStatus = context.permissions.has("*") || context.permissions.has("jobs.change_status");
+
+  return (
+    <main>
+      <p><Link href="/">← Zpět na zakázky</Link></p>
+      <h1>{job.job_number} · {job.title}</h1>
+      {query.status === "updated" && <p role="status">Stav zakázky byl změněn.</p>}
+      <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
+        <h2>Základní údaje</h2>
+        <p>Zákazník: <Link href="/customers/" + {job.customer_id}>{job.customer.name}</Link></p>
+        <p>Stav: <strong>{STATUS_LABELS[job.status] ?? job.status}</strong></p>
+        <p>Verze záznamu: {job.version}</p>
+      </section>
+
+      {canChangeStatus && (
+        <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
+          <h2>Změnit stav</h2>
+          <form action={changeJobStatus} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <input type="hidden" name="id" value={job.id} />
+            <input type="hidden" name="version" value={job.version} />
+            <select name="status" defaultValue={job.status} style={{ padding: 10, flex: 1 }}>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <button type="submit" style={{ padding: 10, cursor: "pointer" }}>Uložit stav</button>
+          </form>
+        </section>
+      )}
+
+      <section>
+        <h2>Historie stavů</h2>
+        {job.jobStatusHistories.length === 0 ? <p>Bez záznamu.</p> : (
+          <ol>
+            {job.jobStatusHistories.map((entry) => (
+              <li key={entry.id}>
+                {STATUS_LABELS[entry.to_status] ?? entry.to_status} · {entry.changed_at.toLocaleString("cs-CZ")} · {entry.author.user.name}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </main>
+  );
+}
