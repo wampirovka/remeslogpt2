@@ -90,6 +90,7 @@ model Company {
   auditLogs       AuditLog[]
   portalIdentities CustomerPortalIdentity[]
   portalTokens     CustomerPortalAccessToken[]
+  offerDecisions  OfferDecision[]
   materials        Material[]
   stockLocations   StockLocation[]
   stockMovements   StockMovement[]
@@ -97,6 +98,7 @@ model Company {
   jobCostPlans    JobCostPlan[]
   jobDirectCosts  JobDirectCost[]
   offers          Offer[]
+  offerDecisions  OfferDecision[]
 
   @@map("companies")
 }
@@ -846,6 +848,11 @@ enum OfferVersionStatus {
   published
 }
 
+enum OfferDecisionType {
+  accepted
+  rejected
+}
+
 model Offer {
   id                 String      @id @default(uuid(7)) @db.Uuid
   company_id         String      @db.Uuid
@@ -860,6 +867,7 @@ model Offer {
   job                Job         @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
   creator            Membership @relation("OfferCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
   versions           OfferVersion[]
+  decisions          OfferDecision[]
 
   @@unique([company_id, id])
   @@unique([company_id, offer_number])
@@ -894,6 +902,7 @@ model OfferVersion {
   creator        Membership         @relation("OfferVersionCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
   publisher      Membership?        @relation("OfferVersionPublisher", fields: [company_id, published_by], references: [company_id, id], onDelete: Restrict)
   items          OfferItem[]
+  decisions      OfferDecision[]
 
   @@unique([company_id, id])
   @@unique([company_id, offer_id, version_number])
@@ -917,4 +926,25 @@ model OfferItem {
   @@unique([company_id, id])
   @@index([company_id, version_id, sort_order])
   @@map("offer_items")
+}
+
+model OfferDecision {
+  id                           String              @id @default(uuid(7)) @db.Uuid
+  company_id                   String              @db.Uuid
+  offer_id                     String              @db.Uuid
+  offer_version_id             String              @db.Uuid
+  customer_portal_identity_id  String              @db.Uuid
+  decision                     OfferDecisionType
+  comment                      String?             @db.VarChar(2000)
+  decided_at                   DateTime            @default(now()) @db.Timestamptz(3)
+  company                      Company             @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  offer                        Offer               @relation(fields: [company_id, offer_id], references: [company_id, id], onDelete: Restrict)
+  version                      OfferVersion        @relation(fields: [company_id, offer_version_id], references: [company_id, id], onDelete: Restrict)
+  identity                     CustomerPortalIdentity @relation(fields: [company_id, customer_portal_identity_id], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@unique([company_id, offer_version_id])
+  @@index([company_id, offer_id, decided_at])
+  @@index([company_id, customer_portal_identity_id, decided_at])
+  @@map("offer_decisions")
 }
