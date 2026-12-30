@@ -24,5 +24,36 @@ export async function requireMembership() {
   const permissions = await withContext(user.id, companyId, (tx) =>
     tx.rolePermission.findMany({ where: { company_id: companyId, role_id: membership.role_id } }),
   );
-  return { user, membership, permissions: new Set(permissions.map((p) => p.permission_code)) };
+  const permissionSet = new Set(permissions.map((p) => p.permission_code));
+  // OWNER a ADMIN mají plná oprávnění pouze v rámci ověřené aktivní firmy.
+  if (membership.role.system_key === "OWNER" || membership.role.system_key === "ADMIN") {
+    permissionSet.add("*");
+  }
+  return { user, membership, permissions: permissionSet };
+}
+
+
+export async function requirePermission(permission: string) {
+  const context = await requireMembership();
+  if (!context.permissions.has("*") && !context.permissions.has(permission)) {
+    throw new Error("FORBIDDEN");
+  }
+  return context;
+}
+
+export async function requireAnyPermission(required: string[]) {
+  const context = await requireMembership();
+  if (!context.permissions.has("*") && !required.some((permission) => context.permissions.has(permission))) {
+    throw new Error("FORBIDDEN");
+  }
+  return context;
+}
+
+export async function requireOwnerOrAdmin() {
+  const context = await requireMembership();
+  const roleKey = context.membership.role.system_key;
+  if (roleKey !== "OWNER" && roleKey !== "ADMIN") {
+    throw new Error("FORBIDDEN");
+  }
+  return context;
 }
