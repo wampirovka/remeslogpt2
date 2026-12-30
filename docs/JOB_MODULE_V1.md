@@ -36,9 +36,17 @@ Stav: implementováno na větvi `architecture/database-v2`. Kód založení zak�
 - Při souběžném zakládání se konflikt na klíči číselné řady serializuje; další transakce pokračuje po potvrzení předchozí.
 - Pokud audit nebo založení historie stavu selže, transakce zakázku i přidělené číslo vrátí zpět.
 
+## Editace zakázky
+
+- Základní editace názvu zakázky a realizační adresy.
+- Serverová kontrola `jobs.update`, tenant kontextu, aktivní zakázky, přiřazení a optimistické verze.
+- Změna adresy obnoví její snapshot; odebrání adresy odstraní vazbu i snapshot.
+- Auditní událost `job.updated` se zapisuje ve stejné transakci.
+- Zákazník a jeho snapshot se v této verzi nemění; změna zákazníka vyžaduje samostatné rozhodnutí a postup pro návazné záznamy.
+
 ## Co zatím chybí
 
-- Editace základních údajů zakázky a řízené opravy snapshotů.
+- Změna zákazníka zakázky a řízené opravy jeho snapshotu.
 - Striktní pravidla povolených přechodů stavů; první verze zatím umožňuje vybrat libovolný známý stav a vždy zachová historii.
 - Přiřazování pracovníků.
 - Termíny, úkoly a plánování.
