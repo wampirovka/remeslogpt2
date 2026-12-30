@@ -4,6 +4,7 @@ import { withContext } from "../../../lib/db";
 import { requirePermission } from "../../../lib/session";
 import { addCustomerAddress, addCustomerContact, archiveCustomer, updateCustomer } from "../actions";
 import { PortalInviteForm } from "../portal-invite-form";
+import { revokeCustomerPortalInvite } from "../portal-invite-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -168,6 +169,11 @@ export default async function CustomerDetailPage({
             {customer.portalTokens.map((token) => (
               <li key={token.id}>
                 {token.requested_email} · {token.used_at ? "Použita" : token.revoked_at ? "Odvolána" : token.expires_at < new Date() ? "Vypršela" : "Čeká na použití"} · platnost do {token.expires_at.toLocaleString("cs-CZ")}
+                {canManagePortal && !token.used_at && !token.revoked_at && token.expires_at > new Date() && <form action={revokeCustomerPortalInvite} style={{ display: "inline", marginLeft: 8 }}>
+                  <input type="hidden" name="customer_id" value={customer.id}/>
+                  <input type="hidden" name="token_id" value={token.id}/>
+                  <button type="submit">Odvolat</button>
+                </form>}
               </li>
             ))}
           </ul>
