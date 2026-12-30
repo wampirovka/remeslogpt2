@@ -22,6 +22,9 @@ CREATE INDEX customer_portal_identities_user_status_idx
 CREATE INDEX customer_portal_identities_customer_status_idx
   ON customer_portal_identities(company_id, customer_id, status);
 
+ALTER TABLE jobs
+  ADD CONSTRAINT jobs_company_customer_id_uq UNIQUE (company_id, customer_id, id);
+
 CREATE TABLE customer_portal_access_tokens (
   id uuid PRIMARY KEY,
   company_id uuid NOT NULL,
