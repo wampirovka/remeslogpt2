@@ -23,7 +23,7 @@ export async function createCustomerPortalInvite(
     return { error: "Zadejte platnou e-mailovou adresu." };
   }
 
-  const baseUrl = process.env.BETTER_AUTH_URL?.replace(/\\/$/, "");
+  const baseUrl = process.env.BETTER_AUTH_URL?.replace(/\/$/, "");
   if (!baseUrl) return { error: "Chybí nastavení veřejné adresy aplikace." };
 
   const token = randomBytes(32).toString("base64url");
@@ -43,7 +43,5 @@ export async function createCustomerPortalInvite(
     return { error: "Pozvánku se nepodařilo vytvořit. Zkontrolujte zákazníka a oprávnění." };
   }
 
-  const baseUrl = process.env.BETTER_AUTH_URL?.replace(/\/$/, "");
-  if (!baseUrl) return { error: "Chybí nastavení veřejné adresy aplikace. Token nebyl zobrazen." };
   return { inviteUrl: `${baseUrl}/portal/accept?token=${encodeURIComponent(token)}` };
 }
