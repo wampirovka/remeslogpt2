@@ -124,7 +124,26 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'DELETE') THEN
     RAISE EXCEPTION 'Stock ledger must be append-only for the web role';
   END IF;
-END $$;
+
+  IF NOT has_table_privilege('remeslo_web', 'offers', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'offers', 'INSERT')
+     OR NOT has_table_privilege('remeslo_web', 'offers', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'offers', 'DELETE') THEN
+    RAISE EXCEPTION 'Offers must be readable/creatable/updatable but not deletable';
+  END IF;
+  IF NOT has_table_privilege('remeslo_web', 'offer_versions', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_versions', 'INSERT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_versions', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'offer_versions', 'DELETE') THEN
+    RAISE EXCEPTION 'Offer versions must be appendable and publishable but not deletable';
+  END IF;
+  IF NOT has_table_privilege('remeslo_web', 'offer_items', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'INSERT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'UPDATE')
+     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'DELETE') THEN
+    RAISE EXCEPTION 'Draft offer items must be manageable';
+  END IF;
+END $;
 
 
 -- Trigger musí chránit audit i proti omylem udělenému právu DB ownera.
