@@ -53,6 +53,19 @@ enum PurchaseStatus {
   voided
 }
 
+enum StockMovementType {
+  receipt
+  consumption
+  return
+  adjustment_in
+  adjustment_out
+}
+
+enum StockDirection {
+  in
+  out
+}
+
 enum TakenAtSource {
   exif
   manual
@@ -72,6 +85,9 @@ model Company {
   auditLogs       AuditLog[]
   portalIdentities CustomerPortalIdentity[]
   portalTokens     CustomerPortalAccessToken[]
+  materials        Material[]
+  stockLocations   StockLocation[]
+  stockMovements   StockMovement[]
 
   @@map("companies")
 }
@@ -147,6 +163,7 @@ model Membership {
   billingExports      BillingExport[]
   syncOperations      SyncOperation[]
   portalTokensCreated CustomerPortalAccessToken[] @relation("PortalTokenCreator")
+  stockMovements      StockMovement[]
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
@@ -280,6 +297,7 @@ model Job {
   purchaseItemAllocations PurchaseItemAllocation[]
   billingExports          BillingExport[]
   portalTokens            CustomerPortalAccessToken[]
+  stockMovementLines      StockMovementLine[]
 
   @@unique([company_id, id])
   @@unique([company_id, customer_id, id])
@@ -409,6 +427,9 @@ model PurchaseItem {
   total                   Decimal                  @db.Decimal(14, 2)
   document                PurchaseDocument         @relation(fields: [company_id, document_id], references: [company_id, id])
   purchaseItemAllocations PurchaseItemAllocation[]
+  stockMovementLines      StockMovementLine[]
+  material                Material?                @relation(fields: [company_id, material_id], references: [company_id, id], onDelete: Restrict)
+  material_id             String?                  @db.Uuid
 
   @@unique([company_id, id])
   @@index([company_id, document_id])
@@ -430,6 +451,80 @@ model PurchaseItemAllocation {
   @@index([company_id, job_id])
   @@index([company_id, item_id])
   @@map("purchase_item_allocations")
+}
+
+model Material {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  company_id         String              @db.Uuid
+  name               String              @db.VarChar(200)
+  unit               String?             @db.VarChar(20)
+  is_active          Boolean             @default(true)
+  created_at         DateTime            @default(now()) @db.Timestamptz(3)
+  updated_at         DateTime            @updatedAt @db.Timestamptz(3)
+  company            Company             @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  purchaseItems      PurchaseItem[]
+  stockMovementLines StockMovementLine[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, name])
+  @@index([company_id, is_active, name])
+  @@map("materials")
+}
+
+model StockLocation {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  company_id  String          @db.Uuid
+  name        String          @db.VarChar(120)
+  is_default  Boolean         @default(false)
+  created_at  DateTime        @default(now()) @db.Timestamptz(3)
+  company     Company         @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  stockLines  StockMovementLine[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, name])
+  @@index([company_id, is_default])
+  @@map("stock_locations")
+}
+
+model StockMovement {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  company_id  String             @db.Uuid
+  movement_type StockMovementType
+  note        String?            @db.VarChar(1000)
+  created_by  String             @db.Uuid
+  created_at  DateTime           @default(now()) @db.Timestamptz(3)
+  company     Company            @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  author      Membership         @relation(fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  lines       StockMovementLine[]
+
+  @@unique([company_id, id])
+  @@index([company_id, created_at])
+  @@index([company_id, movement_type, created_at])
+  @@map("stock_movements")
+}
+
+model StockMovementLine {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  company_id       String            @db.Uuid
+  movement_id      String            @db.Uuid
+  material_id      String            @db.Uuid
+  location_id      String            @db.Uuid
+  job_id           String?           @db.Uuid
+  purchase_item_id String?           @db.Uuid
+  direction        StockDirection
+  quantity         Decimal           @db.Decimal(14, 3)
+  unit_snapshot    String?           @db.VarChar(20)
+  movement         StockMovement     @relation(fields: [company_id, movement_id], references: [company_id, id], onDelete: Restrict)
+  material         Material          @relation(fields: [company_id, material_id], references: [company_id, id], onDelete: Restrict)
+  location         StockLocation     @relation(fields: [company_id, location_id], references: [company_id, id], onDelete: Restrict)
+  job              Job?              @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
+  purchaseItem     PurchaseItem?     @relation(fields: [company_id, purchase_item_id], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@index([company_id, material_id, location_id])
+  @@index([company_id, job_id])
+  @@index([company_id, purchase_item_id])
+  @@map("stock_movement_lines")
 }
 
 model File {

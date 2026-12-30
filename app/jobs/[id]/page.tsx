@@ -5,6 +5,7 @@ import { requireMembership } from "../../../lib/session";
 import { assignWorker, changeJobStatus, endWorkerAssignment, updateJob } from "../actions";
 import DiaryPanel from "./diary-panel";
 import WorkLogPanel from "./worklog-panel";
+import { recordJobStockMovement } from "../../stock/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,9 @@ export default async function JobDetailPage({
   const canCreateWorkLog = context.permissions.has("*") || context.permissions.has("jobs.worklog.create");
   const canReviewWorkLogs = context.permissions.has("*") || context.permissions.has("jobs.worklog.review");
   const canViewPurchaseCosts = context.permissions.has("*") || context.permissions.has("purchases.view");
-  const [job, activeMembers, materialAllocations] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+  const canViewStock = context.permissions.has("*") || context.permissions.has("stock.view");
+  const canConsumeStock = context.permissions.has("*") || context.permissions.has("stock.consume");
+  const [job, activeMembers, materialAllocations, stockLocation, stockMaterials] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
         id,
@@ -82,7 +85,22 @@ export default async function JobDetailPage({
       include: { item: { include: { document: true } } },
       orderBy: { id: "desc" },
     }) : [];
-    return [foundJob, members, allocations] as const;
+    const location = foundJob && canViewStock ? await tx.stockLocation.findFirst({
+      where: { company_id: context.membership.company_id, is_default: true },
+      select: { id: true, name: true },
+    }) : null;
+    const materials = location && canViewStock ? await tx.$queryRaw<Array<{ id: string; name: string; unit: string | null; quantity: string }>>`
+      SELECT m.id::text, m.name, m.unit,
+             COALESCE(SUM(CASE WHEN sml.direction = 'in' THEN sml.quantity ELSE -sml.quantity END), 0)::text AS quantity
+      FROM materials m
+      LEFT JOIN stock_movement_lines sml
+        ON sml.company_id = m.company_id AND sml.material_id = m.id AND sml.location_id = ${location.id}::uuid
+      WHERE m.company_id = ${context.membership.company_id}::uuid AND m.is_active = true
+      GROUP BY m.id, m.name, m.unit
+      HAVING COALESCE(SUM(CASE WHEN sml.direction = 'in' THEN sml.quantity ELSE -sml.quantity END), 0) > 0
+      ORDER BY m.name
+    ` : [];
+    return [foundJob, members, allocations, location, materials] as const;
   });
   if (!job) notFound();
 
@@ -185,6 +203,16 @@ export default async function JobDetailPage({
         )}
       </section>}
 
+      {canViewStock && stockLocation && <section className="job-material-costs">
+        <div className="section-heading"><div><div className="eyebrow">SKLADOVÁ EVIDENCE</div><h2>Spotřeba materiálu</h2></div><Link href="/stock">Otevřít sklad</Link></div>
+        {canConsumeStock && stockMaterials.length > 0 ? <form action={recordJobStockMovement} className="purchase-allocation-form">
+          <input type="hidden" name="job_id" value={job.id} />
+          <label>Materiál<select name="material_id" required defaultValue=""><option value="" disabled>Vyberte materiál</option>{stockMaterials.map((material) => <option key={material.id} value={material.id}>{material.name} · skladem {Number(material.quantity).toLocaleString("cs-CZ")} {material.unit || "ks"}</option>)}</select></label>
+          <label>Typ pohybu<select name="movement_type" defaultValue="consumption"><option value="consumption">Spotřeba na zakázce</option><option value="return">Vrácení ze zakázky</option></select></label>
+          <label>Množství<input name="quantity" type="number" min="0.001" step="0.001" required /></label>
+          <button type="submit">Zapsat pohyb</button>
+        </form> : <p>{canConsumeStock ? "Na skladě zatím není žádný materiál k výdeji." : "Nemáte oprávnění zapisovat skladové pohyby."}</p>}
+      </section>}
       {canUpdate && (
         <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
           <h2>Upravit zakázku</h2>

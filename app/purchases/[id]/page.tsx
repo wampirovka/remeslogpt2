@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { withContext } from "../../../lib/db";
 import { requirePermission } from "../../../lib/session";
 import { allocatePurchaseItemToJob } from "../actions";
+import { receivePurchaseItem } from "../../stock/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,14 +24,15 @@ export default async function PurchaseDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string; allocated?: string }>;
+  searchParams: Promise<{ created?: string; allocated?: string; received?: string }>;
 }) {
   const context = await requirePermission("purchases.view");
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const canAllocate = context.permissions.has("*") || context.permissions.has("purchases.allocate");
   const canViewAllJobs = context.permissions.has("*") || context.permissions.has("jobs.view_all");
-  const [document, jobs] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+  const canReceiveStock = context.permissions.has("*") || context.permissions.has("stock.receive");
+  const [document, jobs, materials] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const found = await tx.purchaseDocument.findFirst({
       where: { id, company_id: context.membership.company_id },
       include: {
@@ -40,6 +42,7 @@ export default async function PurchaseDetailPage({
             purchaseItemAllocations: {
               include: { job: { select: { id: true, job_number: true, title: true } } },
             },
+            stockMovementLines: { where: { movement: { movement_type: "receipt" } } },
           },
         },
       },
@@ -54,7 +57,11 @@ export default async function PurchaseDetailPage({
       orderBy: { job_number: "desc" },
       take: 300,
     }) : [];
-    return [found, availableJobs] as const;
+    const availableMaterials = canReceiveStock ? await tx.material.findMany({
+      where: { company_id: context.membership.company_id, is_active: true },
+      select: { id: true, name: true, unit: true }, orderBy: { name: "asc" },
+    }) : [];
+    return [found, availableJobs, availableMaterials] as const;
   });
   if (!document) notFound();
   const query = await searchParams;
@@ -68,6 +75,7 @@ export default async function PurchaseDetailPage({
       <nav className="main-nav"><Link href="/">Přehled</Link><Link href="/purchases" aria-current="page">Nákupy a materiál</Link></nav>
       {query.created === "1" && <p role="status">Nákupní doklad byl uložen.</p>}
       {query.allocated === "1" && <p role="status">Položka byla přiřazena k zakázce.</p>}
+      {query.received === "1" && <p role="status">Materiál byl přijat na sklad.</p>}
       <section className="purchase-section">
         <div className="purchase-document-summary">
           <div><span>Dodavatel</span><strong>{document.supplier_name || "Neuvedeno"}</strong></div>
@@ -85,11 +93,13 @@ export default async function PurchaseDetailPage({
             const allocatedAmount = item.purchaseItemAllocations.reduce((sum, allocation) => sum + Number(allocation.amount), 0);
             const remainingQuantity = Math.max(0, Number(item.quantity) - allocatedQuantity);
             const remainingAmount = Math.max(0, Number(item.total) - allocatedAmount);
+            const receivedQuantity = item.stockMovementLines.reduce((sum, line) => sum + Number(line.quantity), 0);
+            const remainingToReceive = Math.max(0, Number(item.quantity) - receivedQuantity);
             return (
               <article className="purchase-detail-item" key={item.id}>
                 <div className="purchase-item-heading">
                   <div><strong>{item.name}</strong><span>{Number(item.quantity).toLocaleString("cs-CZ")} {item.unit || "ks"} · {money(item.total, document.currency)}</span></div>
-                  <span className="customer-count">Zbývá přiřadit {remainingQuantity.toLocaleString("cs-CZ")} {item.unit || "ks"} / {money(remainingAmount, document.currency)}</span>
+                  <span className="customer-count">Přiřazeno: {remainingQuantity.toLocaleString("cs-CZ")} {item.unit || "ks"} / {money(remainingAmount, document.currency)} · Na sklad přijato: {receivedQuantity.toLocaleString("cs-CZ")} {item.unit || "ks"}</span>
                 </div>
                 {item.purchaseItemAllocations.length > 0 && <div className="purchase-allocations">
                   <strong>Přiřazeno na zakázky</strong>
@@ -100,6 +110,14 @@ export default async function PurchaseDetailPage({
                     </div>
                   ))}
                 </div>}
+                {canReceiveStock && document.status === "recorded" && remainingToReceive > 0 && materials.length > 0 && (
+                  <form action={receivePurchaseItem} className="purchase-allocation-form">
+                    <input type="hidden" name="item_id" value={item.id} />
+                    <label>Materiál ve skladu<select name="material_id" required defaultValue={item.material_id ?? ""} disabled={Boolean(item.material_id)}><option value="" disabled>Vyberte materiál</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name} · {material.unit || "ks"}</option>)}</select>{item.material_id && <input type="hidden" name="material_id" value={item.material_id} />}</label>
+                    <label>Množství k příjmu<input name="quantity" type="number" min="0.001" max={remainingToReceive} step="0.001" defaultValue={remainingToReceive.toFixed(3)} required /></label>
+                    <button type="submit">Přijmout na sklad</button>
+                  </form>
+                )}
                 {canAllocate && document.status === "recorded" && jobs.length > 0 && remainingQuantity > 0 && (
                   <form action={allocatePurchaseItemToJob} className="purchase-allocation-form">
                     <input type="hidden" name="item_id" value={item.id} />
