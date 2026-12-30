@@ -83,7 +83,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -189,3 +189,22 @@ BEGIN
   END IF;
 END $$;
 ROLLBACK;
+
+  IF NOT has_table_privilege('remeslo_web', 'offers', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'offers', 'INSERT')
+     OR NOT has_table_privilege('remeslo_web', 'offers', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'offers', 'DELETE') THEN
+    RAISE EXCEPTION 'Offers must be readable/creatable/updatable but not deletable';
+  END IF;
+  IF NOT has_table_privilege('remeslo_web', 'offer_versions', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_versions', 'INSERT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_versions', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'offer_versions', 'DELETE') THEN
+    RAISE EXCEPTION 'Offer versions must be appendable and publishable but not deletable';
+  END IF;
+  IF NOT has_table_privilege('remeslo_web', 'offer_items', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'INSERT')
+     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'UPDATE')
+     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'DELETE') THEN
+    RAISE EXCEPTION 'Draft offer items must be manageable';
+  END IF;
