@@ -1,0 +1,78 @@
+-- Bezpečnostní invarianty pro PostgreSQL role a tenant RLS.
+-- Spouští se po migracích a vývojovém seedu jako DB owner.
+DO $$
+DECLARE
+  protected_table text;
+  rls_enabled boolean;
+  rls_forced boolean;
+BEGIN
+  IF NOT has_table_privilege('remeslo_web', 'memberships', 'SELECT') THEN
+    RAISE EXCEPTION 'remeslo_web must be able to read memberships';
+  END IF;
+  IF has_table_privilege('remeslo_web', 'memberships', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'memberships', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'memberships', 'DELETE') THEN
+    RAISE EXCEPTION 'remeslo_web must not mutate memberships';
+  END IF;
+
+  IF has_table_privilege('remeslo_web', 'role_permissions', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'role_permissions', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'role_permissions', 'DELETE') THEN
+    RAISE EXCEPTION 'remeslo_web must not mutate role_permissions';
+  END IF;
+
+  IF has_column_privilege('remeslo_web', 'roles', 'system_key', 'INSERT')
+     OR has_column_privilege('remeslo_web', 'roles', 'system_key', 'UPDATE') THEN
+    RAISE EXCEPTION 'remeslo_web must not write roles.system_key';
+  END IF;
+  IF NOT has_column_privilege('remeslo_web', 'roles', 'name', 'INSERT')
+     OR NOT has_column_privilege('remeslo_web', 'roles', 'name', 'UPDATE') THEN
+    RAISE EXCEPTION 'remeslo_web should be able to manage role display names';
+  END IF;
+
+  IF has_table_privilege('remeslo_web', 'audit_logs', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'audit_logs', 'DELETE')
+     OR has_table_privilege('remeslo_web', 'audit_logs', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'remeslo_web must not mutate audit_logs';
+  END IF;
+  IF NOT has_table_privilege('remeslo_web', 'audit_logs', 'INSERT') THEN
+    RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
+  END IF;
+
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','jobs','audit_logs']
+  LOOP
+    SELECT c.relrowsecurity, c.relforcerowsecurity
+      INTO rls_enabled, rls_forced
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relname = protected_table;
+    IF rls_enabled IS DISTINCT FROM TRUE OR rls_forced IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'RLS must be enabled and forced on %', protected_table;
+    END IF;
+  END LOOP;
+END $$;
+
+-- Ověření, že aplikační login vidí pouze tenant z kontextu.
+BEGIN;
+SET LOCAL ROLE remeslo_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-000000000020', true);
+SELECT set_config('app.company_id', '00000000-0000-0000-0000-000000000001', true);
+DO $$
+DECLARE visible_jobs integer;
+BEGIN
+  SELECT count(*) INTO visible_jobs FROM jobs;
+  IF visible_jobs <> 2 THEN
+    RAISE EXCEPTION 'Expected 2 jobs in company 1, got %', visible_jobs;
+  END IF;
+END $$;
+
+SELECT set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true);
+DO $$
+DECLARE visible_jobs integer;
+BEGIN
+  SELECT count(*) INTO visible_jobs FROM jobs;
+  IF visible_jobs <> 0 THEN
+    RAISE EXCEPTION 'Cross-tenant job leak: expected 0 jobs in company 10, got %', visible_jobs;
+  END IF;
+END $$;
+ROLLBACK;
