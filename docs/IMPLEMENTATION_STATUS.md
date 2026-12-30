@@ -35,12 +35,12 @@ To je první ověřený běh od databázové migrace až po produkční build. P
 
 - Přihlášení a výběr aktivní firmy.
 - Přehled zakázek s omezením podle členství/přiřazení.
-- Zákazníci: seznam, založení, detail, editace a archivace.
-- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, detail zakázky, historie stavů a auditovaná změna stavu s kontrolou verze a přiřazení.
+- Zákazníci: seznam, založení, detail, editace, archivace, kontaktní osoby a adresy s auditem.
+- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, volitelná realizační adresa se snapshotem, detail zakázky, historie stavů a auditovaná změna stavu s kontrolou verze a přiřazení.
 - Číselná řada zakázek se atomicky srovnává i s existujícími/importovanými čísly.
 - Zákaznické a zakázkové operace používají server-side oprávnění a tenant transakční kontext.
 
-Stále nejde o hotovou provozní aplikaci. Chybí například editace/detail zakázky, kontaktní osoby a adresy zákazníků, plánování, deník, pracovní výkazy, nákupy, sklad, nabídky, skutečná fakturace, zákaznický portál, offline synchronizace a platformní administrace.
+Stále nejde o hotovou provozní aplikaci. Chybí například editace zakázky, úpravy kontaktů a adres, přísnější pravidla přechodů stavů, plánování, deník, pracovní výkazy, nákupy, sklad, nabídky, skutečná fakturace, zákaznický portál, offline synchronizace a platformní administrace.
 
 Zelený build potvrzuje technickou konzistenci ověřeného commitu, nikoliv úplnost produktu nebo bezpečnostní audit celé budoucí aplikace.
 
@@ -53,7 +53,7 @@ Migrace 0006 odebrala webové DB roli přímý zápis do `memberships` a `role_p
 1. Připravit automatické integrační testy autorizace: OWNER, ADMIN, MANAGER, EMPLOYEE, vlastní/legacy role, neaktivní členství a cross-tenant přístup.
 2. Dokončit centrální server-side autorizační konvence pro route handlers a server actions; nové endpointy bez guardu nepřidávat.
 3. Připravit bezpečný provisioning mechanismus pro členství a změny rolí včetně ochrany posledního OWNER.
-4. Navázat na zákazníky a zakázky kontaktními osobami, adresami, detailem zakázky a jejími změnami stavu.
+4. Doplnit editaci zakázky, řízené přechody stavů a úpravy/archivaci kontaktů a adres.
 5. Větší změny cílového databázového modelu (finance, fakturace, zákaznický portál, nabídky a skladové pohyby) provádět až po samostatném schválení návrhu.
 
 Veškerá práce zůstává na větvi `architecture/database-v2`. Větev `main` nebyla změněna.
@@ -75,12 +75,12 @@ Podrobnosti a hranice první verze: [CUSTOMER_MODULE_V1.md](./CUSTOMER_MODULE_V1
 CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, TypeScript a produkční build. Finální CI běh zahrnující poslední úpravy navigace a zobrazení formuláře je stále ve frontě/běhu; výsledek se zaznamená po dokončení.
 
 
-## Nový funkční modul: zakládání zakázek
+## Modul zakázek
 
 - Formulář nové zakázky navázaný na aktivního zákazníka.
 - Automatické číslování ve formátu rok-pořadí.
 - Atomická alokace čísla v databázové transakci; číselná řada se srovná i s existujícími/importovanými zakázkami.
-- Vytvoření snapshotu zákazníka.
+- Vytvoření snapshotu zákazníka.\n- Volitelný výběr realizační adresy vybraného zákazníka, včetně snapshotu adresy.
 - Založení počáteční historie stavu `inquiry`.
 - Auditní událost `job.created` ve stejné transakci.
 - Permission codes pro zákazníky a zakázky jsou zavedeny migrací `0007_permission_catalog`.
