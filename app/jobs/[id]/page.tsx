@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withContext } from "../../../lib/db";
 import { requireMembership } from "../../../lib/session";
-import { changeJobStatus } from "../actions";
+import { changeJobStatus, updateJob } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; updated?: string }>;
 }) {
   const context = await requireMembership();
   const { id } = await params;
@@ -37,7 +37,14 @@ export default async function JobDetailPage({
         ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
       },
       include: {
-        customer: true,
+        customer: {
+          include: {
+            customerAddresses: {
+              where: { type: "site" },
+              orderBy: [{ city: "asc" }, { street: "asc" }],
+            },
+          },
+        },
         jobStatusHistories: {
           orderBy: { changed_at: "desc" },
           include: { author: { include: { user: true } } },
@@ -49,6 +56,7 @@ export default async function JobDetailPage({
 
   const query = await searchParams;
   const canChangeStatus = context.permissions.has("*") || context.permissions.has("jobs.change_status");
+  const canUpdate = context.permissions.has("*") || context.permissions.has("jobs.update");
   const canViewCustomers = context.permissions.has("*") || context.permissions.has("customers.view");
   const siteSnapshot = job.site_address_snapshot;
   const siteAddress = siteSnapshot && typeof siteSnapshot === "object" && !Array.isArray(siteSnapshot)
@@ -65,13 +73,40 @@ export default async function JobDetailPage({
       <p><Link href="/">← Zpět na zakázky</Link></p>
       <h1>{job.job_number} · {job.title}</h1>
       {query.status === "updated" && <p role="status">Stav zakázky byl změněn.</p>}
+      {query.updated === "1" && <p role="status">Zakázka byla upravena.</p>}
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
         <h2>Základní údaje</h2>
         <p>Zákazník: {canViewCustomers ? <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link> : job.customer.name}</p>
-        {siteAddressLabel && <p>Realizační adresa: {siteAddressLabel}</p>}
+        <p>Realizační adresa: {siteAddressLabel ?? "Není nastavena"}</p>
         <p>Stav: <strong>{STATUS_LABELS[job.status] ?? job.status}</strong></p>
         <p>Verze záznamu: {job.version}</p>
       </section>
+
+      {canUpdate && (
+        <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
+          <h2>Upravit zakázku</h2>
+          <form action={updateJob} style={{ display: "grid", gap: 10, maxWidth: 560 }}>
+            <input type="hidden" name="id" value={job.id} />
+            <input type="hidden" name="version" value={job.version} />
+            <label>
+              Název zakázky
+              <input name="title" required maxLength={200} defaultValue={job.title} style={{ display: "block", width: "100%", padding: 10 }} />
+            </label>
+            <label>
+              Realizační adresa
+              <select name="site_address_id" defaultValue={job.site_address_id ?? ""} style={{ display: "block", width: "100%", padding: 10 }}>
+                <option value="">Bez realizační adresy</option>
+                {job.customer.customerAddresses.map((address) => (
+                  <option key={address.id} value={address.id}>
+                    {address.street}, {address.zip} {address.city}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" style={{ padding: 10, cursor: "pointer" }}>Uložit změny</button>
+          </form>
+        </section>
+      )}
 
       {canChangeStatus && (
         <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
