@@ -83,7 +83,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -100,6 +100,13 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'stock_valuation_balances', 'UPDATE')
      OR has_table_privilege('remeslo_web', 'stock_valuation_balances', 'DELETE') THEN
     RAISE EXCEPTION 'Stock valuation balances must be read-only for the web role';
+  END IF;
+
+  IF NOT has_table_privilege('remeslo_web', 'job_direct_costs', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'job_direct_costs', 'INSERT')
+     OR NOT has_table_privilege('remeslo_web', 'job_direct_costs', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'job_direct_costs', 'DELETE') THEN
+    RAISE EXCEPTION 'Direct job costs must be readable/appendable/voidable but not deletable';
   END IF;
 
   IF NOT has_table_privilege('remeslo_web', 'labor_cost_rates', 'SELECT')
