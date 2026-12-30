@@ -98,7 +98,7 @@ export async function receivePurchaseItem(formData: FormData) {
         movement_type: "receipt", created_by: context.membership.id,
         note: `Příjem z nákupního dokladu ${item.document_id}`,
         lines: { create: [{
-          id: randomUUID(), company_id: context.membership.company_id,
+          id: randomUUID(),
           material_id: materialId, location_id: locationId,
           purchase_item_id: itemId, direction: "in",
           quantity: scaledToString(quantityScaled, 3), unit_snapshot: material.unit ?? item.unit,
@@ -155,7 +155,7 @@ export async function recordJobStockMovement(formData: FormData) {
         movement_type: movementType, created_by: context.membership.id,
         note: movementType === "consumption" ? `Spotřeba na zakázce ${job.job_number}` : `Vrácení ze zakázky ${job.job_number}`,
         lines: { create: [{
-          id: randomUUID(), company_id: context.membership.company_id,
+          id: randomUUID(),
           material_id: materialId, location_id: locationId.id, job_id: jobId,
           direction: movementType === "consumption" ? "out" : "in",
           quantity: scaledToString(quantityScaled, 3), unit_snapshot: material.unit,

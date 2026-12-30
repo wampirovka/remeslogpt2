@@ -64,6 +64,9 @@ jobs:
       - name: Verify job numbering
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/job-numbering.sql
 
+      - name: Verify stock ledger invariants
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/stock-ledger.sql
+
       - name: Validate Prisma schema
         run: npx prisma validate
 

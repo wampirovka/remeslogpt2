@@ -14,7 +14,9 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'customers.view')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'customers.create')
-     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.create') THEN
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.create')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'stock.consume')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'stock.receive') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
   END IF;
 
@@ -79,7 +81,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -155,3 +157,12 @@ BEGIN
   END IF;
 END $$;
 ROLLBACK;
+
+  IF NOT has_table_privilege('remeslo_web', 'stock_movements', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'stock_movements', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'stock_movements', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'stock_movements', 'DELETE')
+     OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'stock_movement_lines', 'DELETE') THEN
+    RAISE EXCEPTION 'Stock ledger must be append-only for the web role';
+  END IF;
