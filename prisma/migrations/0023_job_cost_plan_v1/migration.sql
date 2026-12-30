@@ -94,9 +94,10 @@ CREATE TRIGGER job_cost_plan_versions_guard
 
 CREATE FUNCTION guard_job_cost_plan_item_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE target_version uuid;
-DECLARE target_company uuid;
-DECLARE target_status "JobCostPlanStatus";
+DECLARE
+  target_version uuid;
+  target_company uuid;
+  target_status "JobCostPlanStatus";
 BEGIN
   target_version := CASE WHEN TG_OP = 'DELETE' THEN OLD.version_id ELSE NEW.version_id END;
   target_company := CASE WHEN TG_OP = 'DELETE' THEN OLD.company_id ELSE NEW.company_id END;
