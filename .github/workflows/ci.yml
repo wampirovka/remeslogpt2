@@ -67,6 +67,9 @@ jobs:
       - name: Verify stock ledger invariants
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/stock-ledger.sql
 
+      - name: Verify labor costing invariants
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/labor-costing.sql
+
       - name: Validate Prisma schema
         run: npx prisma validate
 
