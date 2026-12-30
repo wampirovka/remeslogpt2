@@ -41,7 +41,7 @@ export async function GET(
   }
 
   try {
-    const stream = openLocalObject(attachment.file.storage_key);
+    const stream = await openLocalObject(attachment.file.storage_key);
     const filename = (attachment.file.original_filename ?? "soubor").replace(/[\r\n"]/g, "_");
     const body = Readable.toWeb(stream) as ReadableStream;
     return new Response(body, {
