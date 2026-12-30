@@ -96,6 +96,7 @@ export default async function JobDetailPage({
       {query.workers === "updated" && <p role="status">Přiřazení pracovníků bylo aktualizováno.</p>}
       {query.diary === "created" && <p role="status">Zápis byl přidán do deníku.</p>}
       {query.diary === "updated" && <p role="status">Nová revize zápisu byla uložena.</p>}
+      {query.diary === "file-added" && <p role="status">Příloha byla bezpečně nahrána.</p>}
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
         <h2>Základní údaje</h2>
         <p>Zákazník: {canViewCustomers ? <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link> : job.customer.name}</p>
