@@ -49,3 +49,19 @@ Migrace 0006 odebrala webové DB roli přímý zápis do `memberships` a `role_p
 5. Větší změny cílového databázového modelu (finance, fakturace, zákaznický portál, nabídky a skladové pohyby) provádět až po samostatném schválení návrhu.
 
 Veškerá práce zůstává na větvi `architecture/database-v2`. Větev `main` nebyla změněna.
+
+
+## Nový funkční modul: zákazníci
+
+Na pracovní větvi přibyl první kompletní vertikální řez aplikace:
+- seznam zákazníků,
+- vytvoření osoby nebo firmy,
+- detail a editace,
+- archivace bez fyzického mazání,
+- server-side oprávnění,
+- tenant kontext a audit ve stejné transakci,
+- optimistické zamykání přes verzi záznamu.
+
+Podrobnosti a hranice první verze: [CUSTOMER_MODULE_V1.md](./CUSTOMER_MODULE_V1.md).
+
+CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, TypeScript a produkční build. Finální CI běh zahrnující poslední úpravy navigace a zobrazení formuláře je stále ve frontě/běhu; výsledek se zaznamená po dokončení.
