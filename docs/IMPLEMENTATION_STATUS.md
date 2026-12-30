@@ -3,13 +3,13 @@
 ## Ověřený stav CI
 
 Poslední kompletní běh ověřující aktuální pracovní větev:
-https://github.com/wampirovka/remeslogpt2/actions/runs/52700842472
+https://github.com/wampirovka/remeslogpt2/actions/runs/52701801994
 
-Výsledek: SUCCESS. Ověřen commit `7ac720309a97ae77aa601a5662c565c1e3e9d0e9`, včetně osmi migrací a produkčního buildu.
+Výsledek: SUCCESS. Ověřen commit `4b935617cd92b864a918446b6fc437b1b7028793`, včetně devíti migrací a produkčního buildu.
 
 V čisté PostgreSQL 16 databázi automaticky prošlo:
 1. `npm ci`
-2. všech osm migrací od `0001_init` po `0008_customer_contact_protection`,
+2. všech devět migrací od `0001_init` po `0009_job_assignment_permission`,
 3. vývojový seed,
 4. bezpečnostní SQL invarianty,
 5. regresní test číselné řady zakázek,
@@ -85,7 +85,7 @@ CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, Typ
 - Auditní událost `job.created` ve stejné transakci.
 - Permission codes pro zákazníky a zakázky jsou zavedeny migrací `0007_permission_catalog`.
 
-Kód zakládání zakázky, SQL regresní test číselné řady, osm migrací a rozšířené bezpečnostní invarianty prošly v CI běhu `52700842472`.
+Kód zakládání a editace zakázky, přiřazování pracovníků, SQL regresní test číselné řady, všech devět migrací, bezpečnostní invarianty, TypeScript a produkční build prošly v CI běhu `52701801994`.
 
 Podrobnosti: [JOB_MODULE_V1.md](./JOB_MODULE_V1.md).
 
