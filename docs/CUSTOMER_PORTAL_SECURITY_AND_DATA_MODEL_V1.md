@@ -103,4 +103,16 @@ Migrace `0026_offer_customer_decisions` přidává append-only tabulku `offer_de
 
 Databázový trigger zamyká nabídku při vložení rozhodnutí, ověřuje identitu, zákazníka, publikaci, aktuálnost verze a expiraci. Tím se serializuje rozhodnutí proti souběžnému vytvoření nové verze.
 
-**Záměrné omezení této etapy:** `remeslo_app` má zatím pouze SELECT. Zákaznický zápis není povolen, dokud nebude hotový samostatný portálový DB kontext a guard s ověřenou Better Auth session, ověřeným e-mailem a zákaznickým RLS scope. Není tedy možné vydávat tuto migraci za hotové zákaznické schvalování v UI. GET nikdy nebude spotřebovávat přístupový token; rozhodnutí bude explicitní POST s ochranou proti opakování.
+## Portálové zobrazení a rozhodnutí o nabídce – aplikační vrstva V1
+
+Implementace nyní obsahuje:
+- `lib/portal-session.ts`: samostatný guard Better Auth, vyžaduje přihlášení a ověřený e-mail.
+- `portal_offer_payload(uuid)`: SECURITY DEFINER read funkce vrací pouze nejnovější publikovanou verzi nabídky pro aktivní identitu stejného zákazníka a firmy.
+- `portal_decide_offer(uuid, uuid, OfferDecisionType, varchar)`: explicitní rozhodnutí přes databázovou funkci. Server předává ID verze, kterou zákazník skutečně viděl. Funkce zamkne nabídku, ověří aktivní identitu, ověří, že předaná verze je stále nejnovější publikovaná a neprošlá, a zapíše append-only rozhodnutí.
+- Stránka `/portal/offers/[id]` a server action pro přijetí/odmítnutí. Zákaznický POST nepoužívá firemní Membership.
+
+Původní tříargumentová funkce rozhodnutí je aplikační roli odebrána; povolena je pouze varianta svázaná s konkrétním ID publikované verze. Databázové migrace a základní testy nabídek procházejí CI; aplikační TypeScript kontrola je samostatný krok a musí projít před označením této části za ověřenou.
+
+**Zatím není hotové:** správa CustomerPortalIdentity ve firemním UI, bezpečné vydání/odvolání a atomické uplatnění jednorázového odkazu, přehled „Moje zakázky“, publikace deníku a příloh a odesílání pozvánek e-mailem. Aktivní identita proto musí být předem založena jiným ověřeným postupem. Žádné pozvánky se automaticky neposílají.
+
+GET nikdy nespotřebovává přístupový token; rozhodnutí je explicitní POST. Před produkčním použitím je nutné doplnit integrační testy portálových funkcí a rate limiting.
