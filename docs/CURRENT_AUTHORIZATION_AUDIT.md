@@ -91,3 +91,26 @@ Výchozí návrh je, že **OWNER a ADMIN mají stejná plná oprávnění k bě�
 - případně smazání celé firmy a export/uzavření účtu.
 
 Toto oddělení chrání firmu před situací, kdy administrátor omylem nebo úmyslně odebere majiteli přístup. Před implementací správy členů a rolí je nutné potvrdit, zda toto omezení platí.
+
+
+## 7. Rozhodnutí uživatele a první implementační krok (schváleno)
+
+Uživatel schválil rozdělení:
+- OWNER a ADMIN mají stejná plná oprávnění k běžné správě dat vlastní firmy.
+- Pouze OWNER může předat vlastnictví, odebrat/deaktivovat posledního OWNER a provést definitivní smazání/uzavření firmy.
+- Privilegia nikdy nepřekračují tenant hranici.
+
+První implementační krok byl proveden na této větvi:
+- `Role.system_key` je stabilní interní identifikátor; zobrazovaný název role se nepoužívá pro bezpečnostní rozhodování.
+- Nová dopředná migrace `0004_system_roles` přidává sloupec, CHECK constraint a unikátní klíč firmy + systémové role.
+- `requireMembership()` rozpoznává OWNER/ADMIN a přidává jim wildcard oprávnění pouze v rámci právě ověřeného aktivního membership.
+- Přidány helpery `requirePermission()`, `requireAnyPermission()` a `requireOwnerOrAdmin()`.
+- Hlavní přehled zakázek zohledňuje plná oprávnění OWNER/ADMIN.
+- Vývojový seed zakládá stabilní role OWNER, ADMIN a EMPLOYEE a umí doplnit klíč existujícím demo rolím.
+
+### Omezení tohoto kroku
+
+- Existující produkční/uživatelské role zůstávají po migraci s `system_key = NULL`; automatické mapování podle českého názvu by bylo nebezpečné. Před nasazením bude nutné bezpečně přiřadit systémové role konkrétním membership.
+- Helpery jsou připravené pro další serverové routy a akce; zatím nebyly migrovány všechny existující endpointy.
+- Nebyl proveden build, Prisma generate, aplikace migrace ani runtime integrační test. Změny proto zatím nejsou označeny jako provozně ověřené.
+- Kritické OWNER-only operace zatím nemají UI ani obslužné endpointy; jejich zákaz pro ADMIN musí být vynucen při implementaci správy firmy/členů.
