@@ -202,3 +202,8 @@ Tato rozhodnutí se předloží uživateli jako konkrétní varianty s dopady. D
 - Tento dokument stanoví pořadí implementace, výchozí autorizační matici, transakční invarianty a akceptační testy.
 - Stávající `schema.prisma` a migrace zůstávají beze změny.
 - Další bezpečný krok je připravit návrh autorizační vrstvy nad aktuálním kódem a testovací scénáře; teprve poté začít s prvními dopřednými databázovými migracemi.
+
+
+## 8. Audit současné autorizace
+
+Statická kontrola aktuálního kódu a migrací je v [CURRENT_AUTHORIZATION_AUDIT.md](./CURRENT_AUTHORIZATION_AUDIT.md). Před rozšiřováním domén se nejprve centralizuje autorizace, systémové role OWNER/ADMIN, append-only audit a integrační testy RLS.
