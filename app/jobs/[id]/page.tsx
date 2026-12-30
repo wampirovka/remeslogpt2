@@ -150,6 +150,7 @@ export default async function JobDetailPage({
       labor_cost_czk: string;
       unvalued_work_logs: bigint;
       approved_minutes: bigint;
+      direct_cost_czk: string;
     }>>`
       SELECT
         COALESCE((SELECT SUM(CASE WHEN sm.movement_type = 'return' THEN -sml.cost_total_czk ELSE sml.cost_total_czk END)
@@ -173,7 +174,9 @@ export default async function JobDetailPage({
             AND wl.status = 'approved' AND wl.voided_at IS NULL AND wl.labor_cost_snapshot_czk IS NULL) AS unvalued_work_logs,
         COALESCE((SELECT SUM(wl.net_minutes_snapshot) FROM work_logs wl
           WHERE wl.company_id = ${context.membership.company_id}::uuid AND wl.job_id = ${id}::uuid
-            AND wl.status = 'approved' AND wl.voided_at IS NULL), 0) AS approved_minutes
+            AND wl.status = 'approved' AND wl.voided_at IS NULL), 0) AS approved_minutes,
+        COALESCE((SELECT SUM(dc.amount_czk) FROM job_direct_costs dc
+          WHERE dc.company_id = ${context.membership.company_id}::uuid AND dc.job_id = ${id}::uuid AND dc.voided_at IS NULL), 0)::text AS direct_cost_czk
     ` : [];
     return [foundJob, members, allocations, location, materials, entries, returnable, costs[0] ?? null] as const;
   });
@@ -205,6 +208,14 @@ export default async function JobDetailPage({
     return groups;
   },[]);
   const latestPublishedPlan = costPlanGroups.find((version)=>version.status==="published");
+  const directCosts = canViewInternalCosts ? await withContext(context.user.id, context.membership.company_id, async (tx) => tx.$queryRaw<Array<{
+    id:string;category:string;description:string;occurred_on:Date;amount_czk:string;supplier_name:string|null;note:string|null;created_at:Date;voided_at:Date|null;void_reason:string|null;
+  }>>`
+    SELECT id::text,category,description,occurred_on,amount_czk::text,supplier_name,note,created_at,voided_at,void_reason
+    FROM job_direct_costs WHERE company_id=${context.membership.company_id}::uuid AND job_id=${id}::uuid
+    ORDER BY occurred_on DESC,created_at DESC
+  `) : [];
+
   const categoryComparison = latestPublishedPlan && canViewInternalCosts ? await withContext(context.user.id, context.membership.company_id, async (tx) => tx.$queryRaw<Array<{category:string;planned_czk:string;actual_czk:string|null}>>`
     WITH planned AS (
       SELECT category, SUM(quantity * unit_cost_czk)::numeric(14,2) AS amount
@@ -223,14 +234,19 @@ export default async function JobDetailPage({
       FROM work_logs wl
       WHERE wl.company_id=${context.membership.company_id}::uuid AND wl.job_id=${id}::uuid
         AND wl.status='approved' AND wl.voided_at IS NULL AND wl.labor_cost_snapshot_czk IS NOT NULL
+      UNION ALL
+      SELECT dc.category, SUM(dc.amount_czk)::numeric(14,2)
+      FROM job_direct_costs dc
+      WHERE dc.company_id=${context.membership.company_id}::uuid AND dc.job_id=${id}::uuid AND dc.voided_at IS NULL
+      GROUP BY dc.category
     )
     SELECT p.category, p.amount::text AS planned_czk,
-      CASE WHEN p.category IN ('material','labor') THEN COALESCE(a.amount,0)::text ELSE NULL END AS actual_czk
+      COALESCE(a.amount,0)::text AS actual_czk
     FROM planned p LEFT JOIN actual a ON a.category=p.category
     ORDER BY p.category
   `) : [];
   const plannedCost = latestPublishedPlan?.version_total_czk === null || latestPublishedPlan?.version_total_czk === undefined ? null : Number(latestPublishedPlan.version_total_czk);
-  const actualCost = jobCostSummary ? Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk) : null;
+  const actualCost = jobCostSummary ? Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk) + Number(jobCostSummary.direct_cost_czk) : null;
   const actualCostComplete = !!jobCostSummary && Number(jobCostSummary.unvalued_material_lines)===0 && Number(jobCostSummary.unvalued_work_logs)===0 && Number(jobCostSummary.unlinked_returns)===0;
   const query = await searchParams;
   const canChangeStatus = context.permissions.has("*") || context.permissions.has("jobs.change_status");
@@ -266,6 +282,8 @@ export default async function JobDetailPage({
       {query.stock === "updated" && <p role="status">Skladový pohyb byl uložen.</p>}
       {query.costplan === "updated" && <p role="status">Rozpočet byl aktualizován.</p>}
       {query.costplan === "published" && <p role="status">Rozpočet byl publikován a uzamčen.</p>}
+      {query.directcost === "created" && <p role="status">Přímý náklad byl zaevidován.</p>}
+      {query.directcost === "voided" && <p role="status">Přímý náklad byl zneplatněn a zůstává v historii.</p>}
       {canViewCostPlan && <section className="purchase-section">
         <div className="section-heading"><div><div className="eyebrow">EKONOMIKA ZAKÁZKY</div><h2>Plánované náklady</h2></div></div>
         <p className="muted">Interní plán nákladů je oddělený od zákaznické nabídky, skutečné spotřeby a fakturace. Publikovaná verze se už neupravuje.</p>
@@ -288,6 +306,29 @@ export default async function JobDetailPage({
           <p><strong>Celkem verze: {Number(version.version_total_czk ?? 0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong></p>
           {index === 0 && version.status === "draft" && canManageCostPlan && <form action={publishJobCostPlan} className="purchase-form-grid"><input type="hidden" name="job_id" value={id}/><label className="purchase-form-wide">Důvod publikace<input name="reason" required minLength={5} maxLength={900} placeholder="Např. schválený interní rozpočet" /></label><button type="submit">Publikovat a uzamknout verzi</button></form>}
         </div>)}
+        {canViewInternalCosts && <div className="purchase-document-list">
+          <h3>Skutečné přímé náklady</h3>
+          <p className="muted">Subdodávky, doprava a ostatní výdaje mimo sklad a pracovní výkazy. Záznamy se neupravují ani nemažou; chybný záznam lze zneplatnit s uvedením důvodu.</p>
+          {directCosts.length===0 ? <p className="muted">Přímé náklady zatím nejsou evidovány.</p> : directCosts.map((cost)=><div className="purchase-document-row" key={cost.id}>
+            <span><strong>{cost.description}</strong><small>{({subcontract:"Subdodávka",transport:"Doprava",other:"Ostatní"} as Record<string,string>)[cost.category] ?? cost.category} · {cost.occurred_on.toLocaleDateString("cs-CZ")} {cost.supplier_name ? "· "+cost.supplier_name : ""}</small>
+              {cost.voided_at && <small>Zneplatněno: {cost.void_reason}</small>}
+            </span>
+            <strong className="purchase-document-total">{Number(cost.amount_czk).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong>
+            {canManageCostPlan && !cost.voided_at && <form action={voidJobDirectCost} className="purchase-form-grid"><input type="hidden" name="job_id" value={id}/><input type="hidden" name="cost_id" value={cost.id}/><label>Důvod zneplatnění<input name="reason" required minLength={5} maxLength={900} placeholder="Proč záznam rušíte" /></label><button type="submit">Zneplatnit</button></form>}
+          </div>)}
+          <p><strong>Aktivní přímé náklady: {directCosts.filter((cost)=>!cost.voided_at).reduce((sum,cost)=>sum+Number(cost.amount_czk),0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong></p>
+          {canManageCostPlan && <form action={createJobDirectCost} className="purchase-form-grid">
+            <input type="hidden" name="job_id" value={id}/>
+            <h3 className="purchase-form-wide">Přidat skutečný přímý náklad</h3>
+            <label>Kategorie<select name="category"><option value="subcontract">Subdodávka</option><option value="transport">Doprava</option><option value="other">Ostatní</option></select></label>
+            <label>Popis<input name="description" required maxLength={500} placeholder="Např. elektroinstalační práce" /></label>
+            <label>Datum<input name="occurred_on" type="date" required /></label>
+            <label>Částka (Kč)<input name="amount_czk" required inputMode="decimal" placeholder="0,00" /></label>
+            <label>Dodavatel<input name="supplier_name" maxLength={200} /></label>
+            <label className="purchase-form-wide">Poznámka<textarea name="note" maxLength={2000}/></label>
+            <button type="submit">Zařadit do skutečných nákladů</button>
+          </form>}
+        </div>}
         {latestPublishedPlan && <div className="purchase-document-row">
           <span><strong>Poslední publikovaný plán</strong><small>Verze {latestPublishedPlan.version_number}</small></span>
           <strong className="purchase-document-total">{Number(latestPublishedPlan.version_total_czk ?? 0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})} Kč</strong>
