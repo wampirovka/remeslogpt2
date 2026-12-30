@@ -16,7 +16,9 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'customers.create')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.create')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'stock.consume')
-     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'stock.receive') THEN
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'stock.receive')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.cost_plan.view')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'jobs.cost_plan.manage') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
   END IF;
 
@@ -81,7 +83,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
