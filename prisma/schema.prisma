@@ -595,6 +595,7 @@ model JobDirectCost {
   voided_at           DateTime?             @db.Timestamptz(3)
   voided_by           String?               @db.Uuid
   void_reason         String?               @db.VarChar(900)
+  company             Company               @relation(fields: [company_id], references: [id], onDelete: Restrict)
   job                 Job                   @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
   sourceAllocation    PurchaseItemAllocation? @relation(fields: [company_id, source_allocation_id], references: [company_id, id], onDelete: Restrict)
   creator             Membership            @relation("JobDirectCostCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
