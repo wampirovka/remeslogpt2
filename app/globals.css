@@ -320,3 +320,44 @@ small { color: var(--muted); }
   .form-grid { grid-template-columns: 1fr; }
   .primary-button { width: 100%; }
 }
+
+
+/* Printable immutable offer version */
+.offer-print-shell { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; color: #20252b; }
+.print-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+.offer-paper { background: #fff; padding: 42px 48px; border: 1px solid #e4e7eb; border-radius: 12px; box-shadow: 0 12px 36px #17202a12; }
+.offer-paper-header { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 25px; border-bottom: 2px solid #252b32; }
+.offer-paper-header h1 { margin: 8px 0; font-size: 2rem; }
+.offer-paper-header p, .offer-paper-company span { color: #69727d; }
+.offer-paper-company { display: grid; align-content: start; gap: 5px; text-align: right; }
+.offer-paper-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding: 26px 0 18px; }
+.offer-paper-parties div { display: grid; gap: 5px; }
+.offer-paper-parties span, .offer-paper-dates span, .offer-paper-total span { color: #69727d; font-size: .86rem; }
+.offer-paper-parties p { margin: 3px 0; line-height: 1.6; }
+.offer-paper-dates { display: flex; flex-wrap: wrap; gap: 22px; padding: 14px 0; border-top: 1px solid #e4e7eb; border-bottom: 1px solid #e4e7eb; }
+.offer-paper-description, .offer-paper-terms { padding-top: 18px; }
+.offer-paper-description h2, .offer-paper-terms h2 { font-size: 1rem; margin: 0 0 7px; }
+.offer-paper-description p, .offer-paper-terms p { white-space: pre-wrap; line-height: 1.55; margin: 0; }
+.offer-paper-table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: .88rem; }
+.offer-paper-table th, .offer-paper-table td { padding: 11px 8px; border-bottom: 1px solid #e4e7eb; text-align: right; vertical-align: top; }
+.offer-paper-table th:first-child, .offer-paper-table td:first-child { text-align: left; }
+.offer-paper-total { display: grid; justify-content: end; gap: 9px; margin-top: 20px; }
+.offer-paper-total div { display: flex; justify-content: space-between; gap: 30px; min-width: 260px; }
+.offer-paper-grand-total { border-top: 2px solid #252b32; padding-top: 12px; font-size: 1.15rem; }
+.offer-paper-footer { border-top: 1px solid #e4e7eb; margin-top: 38px; padding-top: 12px; color: #7b838c; font-size: .75rem; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff !important; color: #000 !important; }
+  .offer-print-shell { max-width: none; padding: 0; margin: 0; }
+  .offer-paper { border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+  .print-hide { display: none !important; }
+  .offer-paper-table { break-inside: auto; }
+  .offer-paper-table tr { break-inside: avoid; }
+}
+@media (max-width: 620px) {
+  .offer-paper { padding: 24px 18px; }
+  .offer-paper-header { flex-direction: column; }
+  .offer-paper-company { text-align: left; }
+  .offer-paper-table { font-size: .76rem; }
+  .offer-paper-table th, .offer-paper-table td { padding: 8px 4px; }
+}
