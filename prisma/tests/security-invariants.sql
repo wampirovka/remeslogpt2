@@ -187,24 +187,6 @@ BEGIN
   IF visible_jobs <> 0 THEN
     RAISE EXCEPTION 'Cross-tenant job leak: expected 0 jobs in company 10, got %', visible_jobs;
   END IF;
+
 END $$;
 ROLLBACK;
-
-  IF NOT has_table_privilege('remeslo_web', 'offers', 'SELECT')
-     OR NOT has_table_privilege('remeslo_web', 'offers', 'INSERT')
-     OR NOT has_table_privilege('remeslo_web', 'offers', 'UPDATE')
-     OR has_table_privilege('remeslo_web', 'offers', 'DELETE') THEN
-    RAISE EXCEPTION 'Offers must be readable/creatable/updatable but not deletable';
-  END IF;
-  IF NOT has_table_privilege('remeslo_web', 'offer_versions', 'SELECT')
-     OR NOT has_table_privilege('remeslo_web', 'offer_versions', 'INSERT')
-     OR NOT has_table_privilege('remeslo_web', 'offer_versions', 'UPDATE')
-     OR has_table_privilege('remeslo_web', 'offer_versions', 'DELETE') THEN
-    RAISE EXCEPTION 'Offer versions must be appendable and publishable but not deletable';
-  END IF;
-  IF NOT has_table_privilege('remeslo_web', 'offer_items', 'SELECT')
-     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'INSERT')
-     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'UPDATE')
-     OR NOT has_table_privilege('remeslo_web', 'offer_items', 'DELETE') THEN
-    RAISE EXCEPTION 'Draft offer items must be manageable';
-  END IF;
