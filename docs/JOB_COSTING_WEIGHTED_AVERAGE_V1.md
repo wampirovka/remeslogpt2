@@ -56,11 +56,19 @@ It must show quantity/hours, unit, source reference, cost basis, valuation compl
 - Legacy stock is marked incomplete because historical purchase data does not establish a reliable CZK cost.
 - SQL regression tests cover a two-receipt weighted-average calculation and consumption snapshots.
 
+### Implemented: labour rate snapshots and first job-cost overview
+- Owner/admin can create an effective-dated company default rate and worker-specific overrides.
+- Worker-specific rates take precedence over the company rate. The rate applicable at the work-log start time is used.
+- Rates are append-only. A later rate is a new row and does not rewrite approved work logs.
+- Approval snapshots net minutes, hourly rate and calculated labour cost in the same transaction as the approval. If no applicable rate exists, the approved time is retained and marked as unvalued.
+- The database blocks changes to labour-cost snapshots after approval.
+- The job detail shows material consumption net of recorded returns, approved labour cost, and counts of unvalued source entries. Only OWNER/ADMIN can see these amounts.
+
 ### Remaining stages
-1. Add controlled stock adjustments and a workflow for resolving unvalued legacy stock without rewriting history.
-2. Add company/worker hourly-rate configuration and immutable approved-worklog cost snapshots; test effective dates and corrections.
-3. Add a permission-filtered job-cost overview and compare estimate vs actual when estimate models are implemented.
-4. Later connect job-cost outputs to billing suggestions. Never automatically turn a job-cost entry into an invoice or financial movement.
+1. Add SQL regression tests for rate precedence, effective dates, missing rates and approved-snapshot immutability.
+2. Add controlled stock adjustments and a workflow for resolving unvalued legacy stock without rewriting history.
+3. Add audited correction entries for approved work logs and cost snapshots.
+4. Compare estimate vs actual when estimate models are implemented. Later connect job-cost outputs to billing suggestions, never automatically creating an invoice or financial movement.
 
 ## Security and integrity
 
