@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withContext } from "../../../lib/db";
 import { requireMembership } from "../../../lib/session";
-import { addOfferItem, publishOffer } from "../actions";
+import { addOfferItem, deleteOfferItem, publishOffer } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export default async function OfferDetailPage({params,searchParams}:{params:Prom
   const money=(n:{toString():string})=>Number(n.toString()).toLocaleString("cs-CZ",{style:"currency",currency:"CZK"});
   return <main className="app-shell">
     <header className="app-header"><div><div className="eyebrow">NABÍDKA {offer.offer_number}</div><h1>{latest?.title??offer.offer_number}</h1><p className="muted">{offer.job.job_number} · {offer.job.title} · {offer.job.customer.name}</p></div><Link className="subtle-link" href="/offers">← Zpět na nabídky</Link></header>
-    {params2.item==="added"&&<p role="status">Položka byla přidána.</p>}
+    {params2.item==="added"&&<p role="status">Položka byla přidána.</p>}{params2.item==="removed"&&<p role="status">Položka byla odebrána a součet přepočítán.</p>}
     {params2.published==="1"&&<p role="status">Verze nabídky byla publikována.</p>}
     <section className="metric-grid">
       <article className="metric-card"><span>Stav</span><strong>{offer.status==="draft"?"Rozpracovaná":offer.status==="sent"?"Odeslaná":offer.status}</strong><small>Číslo {offer.offer_number}</small></article>
@@ -45,7 +45,7 @@ export default async function OfferDetailPage({params,searchParams}:{params:Prom
     {latest&&<section className="dashboard-section">
       <div className="section-heading"><div><div className="eyebrow">CENOVÁ NABÍDKA</div><h2>Položky verze {latest.version_number}</h2></div></div>
       {latest.items.length===0?<div className="empty-state"><strong>Koncept zatím nemá položky.</strong><p>Přidejte první položku a nabídka začne dostávat konkrétní podobu.</p></div>:
-      <div className="job-list">{latest.items.map(item=><div className="job-row" key={item.id}><div className="job-main"><strong>{item.description}</strong><span>{item.quantity.toString()} {item.unit??""} × {money(item.unit_price)}{Number(item.discount_percent)>0?" · sleva "+item.discount_percent+" %":""}</span></div><strong>{money(item.line_total)}</strong></div>)}</div>}
+      <div className="job-list">{latest.items.map(item=><div className="job-row" key={item.id}><div className="job-main"><strong>{item.description}</strong><span>{item.quantity.toString()} {item.unit??""} × {money(item.unit_price)}{Number(item.discount_percent)>0?" · sleva "+item.discount_percent+" %":""}</span></div><strong>{money(item.line_total)}</strong>{draft?.id===latest.id&&canManage&&<form action={deleteOfferItem}><input type="hidden" name="offer_id" value={offer.id}/><input type="hidden" name="item_id" value={item.id}/><button className="subtle-link" type="submit" aria-label={"Odebrat položku "+item.description}>Odebrat</button></form>}</div>)}</div>}
       <div className="section-heading"><strong>Celkem: {money(latest.total)}</strong></div>
       {draft&&canPublish&&<form action={publishOffer}><input type="hidden" name="offer_id" value={offer.id}/><button className="primary-button" type="submit" disabled={draft.items.length===0}>Publikovat tuto verzi</button><p className="muted">Publikací se verze uzamkne. Další změny budou patřit do nové verze.</p></form>}
     </section>}
