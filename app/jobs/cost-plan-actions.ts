@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "../../lib/session";
 import { withContext } from "../../lib/db";
 import { recordAuditEvent } from "../../lib/audit";
+import type { Prisma } from "../../generated/client";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,7 +17,7 @@ function decimal(value: string, scale: number, label: string) {
   return whole + "." + fraction.padEnd(scale, "0");
 }
 
-async function ensureDraft(tx: Parameters<Parameters<typeof withContext>[2]>[0], companyId: string, jobId: string, membershipId: string) {
+async function ensureDraft(tx: Prisma.TransactionClient, companyId: string, jobId: string, membershipId: string) {
   await tx.$executeRaw`SELECT id FROM jobs WHERE company_id = ${companyId}::uuid AND id = ${jobId}::uuid FOR UPDATE`;
   let plan = await tx.$queryRaw<Array<{id:string}>>`SELECT id::text FROM job_cost_plans WHERE company_id = ${companyId}::uuid AND job_id = ${jobId}::uuid FOR UPDATE`;
   if (!plan[0]) {
