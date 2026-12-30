@@ -9,7 +9,7 @@ Výsledek: SUCCESS.
 
 V čisté PostgreSQL 16 databázi automaticky prošlo:
 1. `npm ci`
-2. všech sedm migrací od `0001_init` po `0007_permission_catalog`,
+2. všech osm migrací od `0001_init` po `0008_customer_contact_protection`,
 3. vývojový seed,
 4. bezpečnostní SQL invarianty,
 5. regresní test číselné řady zakázek,
@@ -35,8 +35,8 @@ To je první ověřený běh od databázové migrace až po produkční build. P
 
 - Přihlášení a výběr aktivní firmy.
 - Přehled zakázek s omezením podle členství/přiřazení.
-- Zákazníci: seznam, založení, detail, editace, archivace, kontaktní osoby a adresy s auditem.
-- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, volitelná realizační adresa se snapshotem, detail zakázky, historie stavů a auditovaná změna stavu s kontrolou verze a přiřazení.
+- Zákazníci: seznam, založení, detail, editace, archivace, přidávání kontaktních osob a adres s auditem; fyzické mazání kontaktů je zakázáno DB právy.
+- Zakázky: založení ze seznamu zákazníků, automatické číslování podle roku, volitelná realizační adresa vybraného zákazníka se snapshotem, detail zakázky, historie stavů a auditovaná změna stavu s kontrolou verze a přiřazení.
 - Číselná řada zakázek se atomicky srovnává i s existujícími/importovanými čísly.
 - Zákaznické a zakázkové operace používají server-side oprávnění a tenant transakční kontext.
 
@@ -85,6 +85,11 @@ CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, Typ
 - Auditní událost `job.created` ve stejné transakci.
 - Permission codes pro zákazníky a zakázky jsou zavedeny migrací `0007_permission_catalog`.
 
-Kód zakládání zakázky i SQL regresní test číselné řady prošly v CI běhu `52650338879`, včetně migrací, bezpečnostních invariantů, Prisma validace, TypeScriptu a produkčního buildu.
+Kód zakládání zakázky a SQL regresní test číselné řady prošly v CI běhu `52650812756`. Nové kontakty, adresy a výběr realizační adresy jsou doplněny na pracovní větvi; CI ověřuje také osmou migraci a rozšířené bezpečnostní invarianty.
 
 Podrobnosti: [JOB_MODULE_V1.md](./JOB_MODULE_V1.md).
+
+
+## Bezpečnost zákaznických kontaktů
+
+Migrace `0008_customer_contact_protection` odebrala webové DB roli možnost fyzicky mazat kontaktní osoby. CI nyní navíc ověřuje RLS/FORCE RLS pro tabulky zákaznických kontaktů a adres. Případná archivace kontaktů bude řešena jako explicitní auditovaná funkce, nikoli nevratný DELETE.
