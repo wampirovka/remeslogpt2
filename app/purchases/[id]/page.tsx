@@ -115,6 +115,8 @@ export default async function PurchaseDetailPage({
                     <input type="hidden" name="item_id" value={item.id} />
                     <label>Materiál ve skladu<select name="material_id" required defaultValue={item.material_id ?? ""} disabled={Boolean(item.material_id)}><option value="" disabled>Vyberte materiál</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name} · {material.unit || "ks"}</option>)}</select>{item.material_id && <input type="hidden" name="material_id" value={item.material_id} />}</label>
                     <label>Množství k příjmu<input name="quantity" type="number" min="0.001" max={remainingToReceive} step="0.001" defaultValue={remainingToReceive.toFixed(3)} required /></label>
+                    <label>Interní ocenění tohoto příjmu (CZK, volitelné)<input name="cost_total_czk" type="number" min="0" max="999999999999.99" step="0.01" placeholder="Nechat prázdné = neoceněná zásoba" /></label>
+                    <p className="muted">Zadej celkovou interní hodnotu právě přijímaného množství v Kč. Částka se nepřebírá automaticky z dokladu a neurčuje DPH ani daňový výdaj.</p>
                     <button type="submit">Přijmout na sklad</button>
                   </form>
                 )}
