@@ -115,9 +115,42 @@ export async function reviewWorkLog(formData: FormData) {
           ...(canViewAll ? {} : { jobAssignments: { some: { membership_id: context.membership.id, valid_to: null } } }),
         },
       },
-      select: { id: true, status: true, version: true, membership_id: true },
+      select: { id: true, status: true, version: true, membership_id: true, started_at: true, ended_at: true, break_minutes: true },
     });
     if (!log) throw new Error("Výkaz už byl zpracován, změněn nebo k němu nemáte přístup.");
+
+    const netMinutes = Math.round((log.ended_at.getTime() - log.started_at.getTime()) / 60000) - log.break_minutes;
+    let hourlyRateCzk: string | null = null;
+    let laborCostCzk: string | null = null;
+    const calculatedAt = decision === "approved" ? new Date() : null;
+    if (decision === "approved") {
+      const memberRate = await tx.laborCostRate.findFirst({
+        where: {
+          company_id: context.membership.company_id,
+          membership_id: log.membership_id,
+          effective_from: { lte: log.started_at },
+        },
+        orderBy: { effective_from: "desc" },
+        select: { hourly_rate_czk: true },
+      });
+      const companyRate = memberRate ? null : await tx.laborCostRate.findFirst({
+        where: {
+          company_id: context.membership.company_id,
+          membership_id: null,
+          effective_from: { lte: log.started_at },
+        },
+        orderBy: { effective_from: "desc" },
+        select: { hourly_rate_czk: true },
+      });
+      const selectedRate = memberRate?.hourly_rate_czk ?? companyRate?.hourly_rate_czk ?? null;
+      if (selectedRate !== null) {
+        hourlyRateCzk = selectedRate.toFixed(2);
+        const [whole, fraction] = hourlyRateCzk.split(".");
+        const hourlyCents = BigInt(whole) * BigInt(100) + BigInt(fraction);
+        const totalCents = (hourlyCents * BigInt(netMinutes) + BigInt(30)) / BigInt(60);
+        laborCostCzk = `${totalCents / BigInt(100)}.${String(totalCents % BigInt(100)).padStart(2, "0")}`;
+      }
+    }
 
     const updated = await tx.workLog.updateMany({
       where: {
@@ -128,7 +161,16 @@ export async function reviewWorkLog(formData: FormData) {
         version,
         voided_at: null,
       },
-      data: { status: decision, version: { increment: 1 } },
+      data: {
+        status: decision,
+        version: { increment: 1 },
+        ...(decision === "approved" ? {
+          net_minutes_snapshot: netMinutes,
+          hourly_rate_snapshot_czk: hourlyRateCzk,
+          labor_cost_snapshot_czk: laborCostCzk,
+          cost_calculated_at: calculatedAt,
+        } : {}),
+      },
     });
     if (updated.count !== 1) throw new Error("Výkaz mezitím změnil někdo jiný.");
 
@@ -138,7 +180,7 @@ export async function reviewWorkLog(formData: FormData) {
       action: decision === "approved" ? "job.work_log_approved" : "job.work_log_rejected",
       entity: "work_log",
       entityId: workLogId,
-      data: { jobId, membershipId: log.membership_id, previousVersion: version },
+      data: { jobId, membershipId: log.membership_id, previousVersion: version, ...(decision === "approved" ? { netMinutes, hourlyRateCzk, laborCostCzk } : {}) },
     });
   });
 
