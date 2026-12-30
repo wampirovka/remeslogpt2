@@ -20,7 +20,11 @@ export default async function CustomerDetailPage({
   const customer = await withContext(context.user.id, context.membership.company_id, (tx) =>
     tx.customer.findFirst({
       where: { id, company_id: context.membership.company_id, archived_at: null },
-      include: {\n        _count: { select: { jobs: true } },\n        customerContacts: { orderBy: { name: "asc" } },\n        customerAddresses: { orderBy: [{ type: "asc" }, { city: "asc" }] },\n      },
+      include: {
+        _count: { select: { jobs: true } },
+        customerContacts: { orderBy: { name: "asc" } },
+        customerAddresses: { orderBy: [{ type: "asc" }, { city: "asc" }] },
+      },
     }),
   );
   if (!customer) notFound();
