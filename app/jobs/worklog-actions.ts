@@ -18,20 +18,22 @@ export async function createWorkLog(formData: FormData) {
   const descriptionValue = String(formData.get("description") ?? "").trim();
 
   if (!UUID.test(jobId)) throw new Error("Neplatná zakázka.");
-  const offsetMinutes = Number(formData.get("timezone_offset") ?? 0);
+  const startedOffset = Number(formData.get("started_timezone_offset") ?? 0);
+  const endedOffset = Number(formData.get("ended_timezone_offset") ?? 0);
   const localDatePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-  if (!Number.isInteger(offsetMinutes) || offsetMinutes < -840 || offsetMinutes > 840 ||
+  const validOffset = (value: number) => Number.isInteger(value) && value >= -840 && value <= 840;
+  if (!validOffset(startedOffset) || !validOffset(endedOffset) ||
       !localDatePattern.test(startedValue) || !localDatePattern.test(endedValue)) {
     throw new Error("Vyplňte platný začátek a konec práce.");
   }
-  const toUtcDate = (value: string) => {
+  const toUtcDate = (value: string, offsetMinutes: number) => {
     const sign = offsetMinutes >= 0 ? "-" : "+";
     const absolute = Math.abs(offsetMinutes);
     const offset = `${sign}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
     return new Date(`${value}:00${offset}`);
   };
-  const startedAt = toUtcDate(startedValue);
-  const endedAt = toUtcDate(endedValue);
+  const startedAt = toUtcDate(startedValue, startedOffset);
+  const endedAt = toUtcDate(endedValue, endedOffset);
   if (Number.isNaN(startedAt.getTime()) || Number.isNaN(endedAt.getTime())) {
     throw new Error("Vyplňte platný začátek a konec práce.");
   }

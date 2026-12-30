@@ -47,11 +47,16 @@ export default function WorkLogPanel({
       </div>
       {canCreate && (
         <form action={createWorkLog} className="worklog-form" onSubmit={(event) => {
-          const field = event.currentTarget.elements.namedItem("timezone_offset") as HTMLInputElement | null;
-          if (field) field.value = String(new Date().getTimezoneOffset());
+          const started = event.currentTarget.elements.namedItem("started_at") as HTMLInputElement | null;
+          const ended = event.currentTarget.elements.namedItem("ended_at") as HTMLInputElement | null;
+          const startedOffset = event.currentTarget.elements.namedItem("started_timezone_offset") as HTMLInputElement | null;
+          const endedOffset = event.currentTarget.elements.namedItem("ended_timezone_offset") as HTMLInputElement | null;
+          if (started?.value && startedOffset) startedOffset.value = String(new Date(started.value).getTimezoneOffset());
+          if (ended?.value && endedOffset) endedOffset.value = String(new Date(ended.value).getTimezoneOffset());
         }}>
           <input type="hidden" name="job_id" value={jobId} />
-          <input type="hidden" name="timezone_offset" value="0" />
+          <input type="hidden" name="started_timezone_offset" value="0" />
+          <input type="hidden" name="ended_timezone_offset" value="0" />
           <label>Začátek práce<input type="datetime-local" name="started_at" required /></label>
           <label>Konec práce<input type="datetime-local" name="ended_at" required /></label>
           <label>Přestávka (min)<input type="number" name="break_minutes" min="0" max="1439" defaultValue="0" required /></label>

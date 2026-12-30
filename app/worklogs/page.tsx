@@ -2,6 +2,7 @@ import Link from "next/link";
 import { withContext } from "../../lib/db";
 import { requireMembership } from "../../lib/session";
 import { reviewWorkLog } from "../jobs/worklog-actions";
+import LocalDate from "./local-date";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ export default async function WorkLogsPage() {
               <article className="worklog-overview-row" key={log.id}>
                 <div className="worklog-main">
                   <strong>{log.membership.user.name} · {duration(log.started_at, log.ended_at, log.break_minutes)}</strong>
-                  <span>{log.started_at.toLocaleDateString("cs-CZ")} · {log.job.job_number} · {log.job.title}</span>
+                  <span><LocalDate value={log.started_at.toISOString()} /> · {log.job.job_number} · {log.job.title}</span>
                   {log.description && <p>{log.description}</p>}
                 </div>
                 <span className={"status-pill worklog-" + log.status}>{STATUS[log.status]}</span>
