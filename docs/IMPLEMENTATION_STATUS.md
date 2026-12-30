@@ -85,3 +85,5 @@ CI pro detailní obrazovku a serverové akce již ověřilo Prisma validaci, Typ
 - Permission codes pro zákazníky a zakázky jsou zavedeny migrací `0007_permission_catalog`.
 
 Kód zakládání zakázky prošel Prisma validací, TypeScriptem a produkčním buildem v běhu CI `52650140913`. Samostatný SQL regresní test číselné řady a poslední rozšíření bezpečnostních invariantů jsou přidané do CI a jejich běh se ověřuje.
+
+Podrobnosti: [JOB_MODULE_V1.md](./JOB_MODULE_V1.md).
