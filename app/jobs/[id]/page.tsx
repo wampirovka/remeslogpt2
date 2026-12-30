@@ -43,7 +43,7 @@ export default async function JobDetailPage({
   const canViewInternalCosts = context.permissions.has("*");
   const canConsumeStock = context.permissions.has("*") || context.permissions.has("stock.consume");
   const canReturnStock = context.permissions.has("*") || context.permissions.has("stock.return");
-  const [job, activeMembers, materialAllocations, stockLocation, stockMaterials, stockEntries] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+  const [job, activeMembers, materialAllocations, stockLocation, stockMaterials, stockEntries, jobCostSummary] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
         id,
@@ -110,7 +110,34 @@ export default async function JobDetailPage({
       orderBy: { movement: { created_at: "desc" } },
       take: 100,
     }) : [];
-    return [foundJob, members, allocations, location, materials, entries] as const;
+    const costs = foundJob && canViewInternalCosts ? await tx.$queryRaw<Array<{
+      material_cost_czk: string;
+      unvalued_material_lines: bigint;
+      labor_cost_czk: string;
+      unvalued_work_logs: bigint;
+      approved_minutes: bigint;
+    }>>`
+      SELECT
+        COALESCE((SELECT SUM(CASE WHEN sm.movement_type = 'return' THEN -sml.cost_total_czk ELSE sml.cost_total_czk END)
+          FROM stock_movement_lines sml
+          JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
+          WHERE sml.company_id = ${context.membership.company_id}::uuid AND sml.job_id = ${id}::uuid
+            AND sm.movement_type IN ('consumption', 'return') AND sml.cost_total_czk IS NOT NULL), 0)::text AS material_cost_czk,
+        (SELECT COUNT(*) FROM stock_movement_lines sml
+          JOIN stock_movements sm ON sm.company_id = sml.company_id AND sm.id = sml.movement_id
+          WHERE sml.company_id = ${context.membership.company_id}::uuid AND sml.job_id = ${id}::uuid
+            AND sm.movement_type IN ('consumption', 'return') AND sml.cost_total_czk IS NULL) AS unvalued_material_lines,
+        COALESCE((SELECT SUM(wl.labor_cost_snapshot_czk) FROM work_logs wl
+          WHERE wl.company_id = ${context.membership.company_id}::uuid AND wl.job_id = ${id}::uuid
+            AND wl.status = 'approved' AND wl.voided_at IS NULL), 0)::text AS labor_cost_czk,
+        (SELECT COUNT(*) FROM work_logs wl
+          WHERE wl.company_id = ${context.membership.company_id}::uuid AND wl.job_id = ${id}::uuid
+            AND wl.status = 'approved' AND wl.voided_at IS NULL AND wl.labor_cost_snapshot_czk IS NULL) AS unvalued_work_logs,
+        COALESCE((SELECT SUM(wl.net_minutes_snapshot) FROM work_logs wl
+          WHERE wl.company_id = ${context.membership.company_id}::uuid AND wl.job_id = ${id}::uuid
+            AND wl.status = 'approved' AND wl.voided_at IS NULL), 0) AS approved_minutes
+    ` : [];
+    return [foundJob, members, allocations, location, materials, entries, costs[0] ?? null] as const;
   });
   if (!job) notFound();
 
@@ -198,6 +225,16 @@ export default async function JobDetailPage({
       <DiaryPanel jobId={job.id} userId={context.user.id} companyId={context.membership.company_id} canCreate={canCreateDiary} canEdit={canEditDiary} />
 
       <WorkLogPanel jobId={job.id} workLogs={job.workLogs} canCreate={canCreateWorkLog} canReview={canReviewWorkLogs} />
+
+      {canViewInternalCosts && jobCostSummary && <section className="job-material-costs">
+        <div className="section-heading"><div><div className="eyebrow">INTERNÍ NÁKLADY</div><h2>Skutečné náklady zakázky</h2></div><Link href="/settings/labor-costs">Nastavit hodinové sazby</Link></div>
+        <div className="job-material-list">
+          <div className="job-material-row"><strong>Materiál (skladová spotřeba po vratkách)</strong><strong>{Number(jobCostSummary.material_cost_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
+          <div className="job-material-row"><strong>Schválená práce ({Math.floor(Number(jobCostSummary.approved_minutes) / 60)} h {String(Number(jobCostSummary.approved_minutes) % 60).padStart(2, "0")} min)</strong><strong>{Number(jobCostSummary.labor_cost_czk).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
+          <div className="job-material-row"><strong>Celkem oceněno</strong><strong>{(Number(jobCostSummary.material_cost_czk) + Number(jobCostSummary.labor_cost_czk)).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kč</strong></div>
+        </div>
+        {(Number(jobCostSummary.unvalued_material_lines) > 0 || Number(jobCostSummary.unvalued_work_logs) > 0) && <p role="status">Pozor: {Number(jobCostSummary.unvalued_material_lines)} skladových pohybů a {Number(jobCostSummary.unvalued_work_logs)} schválených výkazů nemá úplné ocenění. Zobrazený součet je proto neúplný.</p>}
+      </section>}
 
       {canViewPurchaseCosts && <section className="job-material-costs">
         <div className="section-heading"><div><div className="eyebrow">MATERIÁL NA ZAKÁZCE</div><h2>Přiřazené nákupy</h2></div><Link href="/purchases">Otevřít nákupy</Link></div>
