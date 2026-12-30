@@ -176,7 +176,7 @@ export default async function JobDetailPage({
           <div className="job-material-list">
             {materialAllocations.map((allocation) => (
               <div className="job-material-row" key={allocation.id}>
-                <span><strong>{allocation.item.name}</strong><small>{allocation.item.document.supplier_name || "Dodavatel neuveden"} · {allocation.item.document.issued_on?.toLocaleDateString("cs-CZ") ?? "bez data"}</small></span>
+                <span><strong>{allocation.item.name}</strong><small>{allocation.item.document.supplier_name || "Dodavatel neuveden"} · {allocation.item.document.issued_on ? new Intl.DateTimeFormat("cs-CZ", { timeZone: "UTC" }).format(allocation.item.document.issued_on) : "bez data"}</small></span>
                 <span>{Number(allocation.quantity).toLocaleString("cs-CZ")} {allocation.item.unit || "ks"}</span>
                 <strong>{Number(allocation.amount).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {allocation.item.document.currency}</strong>
               </div>

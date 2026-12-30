@@ -6,6 +6,12 @@ import { allocatePurchaseItemToJob } from "../actions";
 
 export const dynamic = "force-dynamic";
 
+function formatDate(value: Date | null) {
+  return value ? new Intl.DateTimeFormat("cs-CZ", { timeZone: "UTC" }).format(value) : "Bez data";
+}
+
+
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function money(value: unknown, currency: string) {
@@ -56,7 +62,7 @@ export default async function PurchaseDetailPage({
   return (
     <main className="app-shell purchase-page">
       <header className="app-header">
-        <div><div className="eyebrow">NÁKUPNÍ DOKLAD</div><h1>{document.supplier_name || "Neznámý dodavatel"}</h1><p className="muted">{document.supplier_document_number || "Bez čísla dokladu"} · {document.issued_on?.toLocaleDateString("cs-CZ") ?? "Bez data"}</p></div>
+        <div><div className="eyebrow">NÁKUPNÍ DOKLAD</div><h1>{document.supplier_name || "Neznámý dodavatel"}</h1><p className="muted">{document.supplier_document_number || "Bez čísla dokladu"} · {formatDate(document.issued_on)}</p></div>
         <Link className="subtle-link" href="/purchases">← Zpět na nákupy</Link>
       </header>
       <nav className="main-nav"><Link href="/">Přehled</Link><Link href="/purchases" aria-current="page">Nákupy a materiál</Link></nav>
@@ -94,7 +100,7 @@ export default async function PurchaseDetailPage({
                     </div>
                   ))}
                 </div>}
-                {canAllocate && document.status === "recorded" && jobs.length > 0 && (remainingQuantity > 0 || remainingAmount > 0) && (
+                {canAllocate && document.status === "recorded" && jobs.length > 0 && remainingQuantity > 0 && (
                   <form action={allocatePurchaseItemToJob} className="purchase-allocation-form">
                     <input type="hidden" name="item_id" value={item.id} />
                     <label>Zakázka<select name="job_id" required defaultValue=""><option value="" disabled>Vyberte zakázku</option>{jobs.map((job) => <option value={job.id} key={job.id}>{job.job_number} · {job.title}</option>)}</select></label>

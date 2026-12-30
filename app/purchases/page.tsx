@@ -6,6 +6,12 @@ import PurchaseForm from "./purchase-form";
 
 export const dynamic = "force-dynamic";
 
+function formatDate(value: Date | null) {
+  return value ? new Intl.DateTimeFormat("cs-CZ", { timeZone: "UTC" }).format(value) : "Bez data";
+}
+
+
+
 export default async function PurchasesPage() {
   const context = await requirePermission("purchases.view");
   const canCreate = context.permissions.has("*") || context.permissions.has("purchases.create");
@@ -36,7 +42,7 @@ export default async function PurchasesPage() {
           <div className="purchase-document-list">
             {documents.map((document) => (
               <Link className="purchase-document-row" href={"/purchases/" + document.id} key={document.id}>
-                <span><strong>{document.supplier_name || "Neznámý dodavatel"}</strong><small>{document.supplier_document_number || "Bez čísla dokladu"} · {document.issued_on?.toLocaleDateString("cs-CZ") ?? "Bez data"} · {document._count.purchaseItems} položek</small></span>
+                <span><strong>{document.supplier_name || "Neznámý dodavatel"}</strong><small>{document.supplier_document_number || "Bez čísla dokladu"} · {formatDate(document.issued_on)} · {document._count.purchaseItems} položek</small></span>
                 <span className="purchase-document-total">{Number(document.total).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {document.currency}</span>
                 <span className={"status-pill " + (document.status === "recorded" ? "worklog-approved" : "worklog-rejected")}>{document.status === "recorded" ? "Zaúčtovaný nákup" : "Stornováno"}</span>
               </Link>

@@ -38,33 +38,32 @@ export async function createPurchaseDocument(formData: FormData) {
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Měna musí být třípísmenný kód, například CZK.");
   if (note.length > 2000) throw new Error("Poznámka může mít nejvýše 2 000 znaků.");
 
-  let inputItems: Array<{ name?: unknown; quantity?: unknown; unit?: unknown; total?: unknown }>;
-  try {
-    inputItems = JSON.parse(rawItems);
-  } catch {
-    throw new Error("Položky dokladu se nepodařilo načíst.");
-  }
-  if (!Array.isArray(inputItems) || inputItems.length < 1 || inputItems.length > 50) {
-    throw new Error("Doklad musí obsahovat 1 až 50 položek.");
+  const names = formData.getAll("item_name").map((value) => String(value));
+  const quantities = formData.getAll("item_quantity").map((value) => String(value));
+  const units = formData.getAll("item_unit").map((value) => String(value));
+  const totals = formData.getAll("item_total").map((value) => String(value));
+  if (names.length < 1 || names.length > 50 || quantities.length !== names.length ||
+      units.length !== names.length || totals.length !== names.length) {
+    throw new Error("Doklad musí obsahovat 1 až 50 správně vyplněných položek.");
   }
 
-  const items = inputItems.map((item) => {
-    const name = String(item.name ?? "").trim();
-    const quantityValue = String(item.quantity ?? "");
-    const unit = String(item.unit ?? "").trim();
-    const totalValue = String(item.total ?? "");
+  const items = names.map((rawName, index) => {
+    const name = rawName.trim();
+    const quantityScaled = fixedToScaled(quantities[index], 3);
+    const unit = units[index].trim();
+    const totalScaled = fixedToScaled(totals[index], 2, 12);
     if (!name || name.length > 200 || unit.length > 20) throw new Error("Každá položka musí mít název (max. 200 znaků); jednotka může mít nejvýše 20 znaků.");
-    const quantityScaled = fixedToScaled(quantityValue, 3);
-    const totalScaled = fixedToScaled(totalValue, 2, 12);
     if (quantityScaled <= 0n) throw new Error("Množství položky musí být větší než nula.");
+    const unitPriceScaled = (totalScaled * 100000n + quantityScaled / 2n) / quantityScaled;
+    if (unitPriceScaled > 99999999999999n) throw new Error("Jednotková cena položky je příliš vysoká.");
     return {
       id: randomUUID(),
       name,
       quantity: scaledToString(quantityScaled, 3),
       unit: unit || null,
+      unitPrice: scaledToString(unitPriceScaled, 4),
       total: scaledToString(totalScaled, 2),
       totalScaled,
-      quantityScaled,
     };
   });
   const documentTotal = items.reduce((sum, item) => sum + item.totalScaled, 0n);
@@ -93,7 +92,7 @@ export async function createPurchaseDocument(formData: FormData) {
         name: item.name,
         quantity: item.quantity,
         unit: item.unit,
-        unit_price: null,
+        unit_price: item.unitPrice,
         vat_rate: null,
         total: item.total,
       })),

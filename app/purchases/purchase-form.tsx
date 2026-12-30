@@ -7,7 +7,6 @@ let nextKey = 1;
 
 export default function PurchaseForm({ action }: { action: (formData: FormData) => void | Promise<void> }) {
   const [lines, setLines] = useState<Line[]>([{ key: nextKey++, name: "", quantity: "1", unit: "ks", total: "" }]);
-  const [itemsJson, setItemsJson] = useState("");
   const estimatedTotal = lines.reduce((sum, line) => sum + (Number(line.total) || 0), 0);
 
   function updateLine(key: number, field: keyof Omit<Line, "key">, value: string) {
@@ -18,15 +17,7 @@ export default function PurchaseForm({ action }: { action: (formData: FormData) 
   }
 
   return (
-    <form action={action} className="purchase-form" onSubmit={(event) => {
-      const form = event.currentTarget;
-      const data = new FormData(form);
-      const payload = lines.map(({ name, quantity, unit, total }) => ({ name, quantity, unit, total }));
-      const hidden = form.elements.namedItem("items_json") as HTMLInputElement | null;
-      if (hidden) hidden.value = JSON.stringify(payload);
-      setItemsJson(JSON.stringify(payload));
-    }}>
-      <input type="hidden" name="items_json" value={itemsJson} readOnly />
+    <form action={action} className="purchase-form">
       <div className="purchase-form-grid">
         <label>Dodavatel<input name="supplier_name" required maxLength={200} placeholder="Název dodavatele" /></label>
         <label>Číslo dokladu dodavatele<input name="supplier_document_number" maxLength={100} placeholder="Např. FV-2026-123" /></label>
@@ -39,10 +30,10 @@ export default function PurchaseForm({ action }: { action: (formData: FormData) 
         {lines.map((line, index) => (
           <div className="purchase-line" key={line.key}>
             <span className="purchase-line-number">{index + 1}.</span>
-            <label>Materiál / položka<input value={line.name} onChange={(event) => updateLine(line.key, "name", event.target.value)} required maxLength={200} /></label>
-            <label>Množství<input type="number" value={line.quantity} onChange={(event) => updateLine(line.key, "quantity", event.target.value)} min="0.001" step="0.001" required /></label>
-            <label>Jednotka<input value={line.unit} onChange={(event) => updateLine(line.key, "unit", event.target.value)} maxLength={20} /></label>
-            <label>Celkem za položku<input type="number" value={line.total} onChange={(event) => updateLine(line.key, "total", event.target.value)} min="0" step="0.01" required /></label>
+            <label>Materiál / položka<input name="item_name" value={line.name} onChange={(event) => updateLine(line.key, "name", event.target.value)} required maxLength={200} /></label>
+            <label>Množství<input type="number" name="item_quantity" value={line.quantity} onChange={(event) => updateLine(line.key, "quantity", event.target.value)} min="0.001" step="0.001" required /></label>
+            <label>Jednotka<input name="item_unit" value={line.unit} onChange={(event) => updateLine(line.key, "unit", event.target.value)} maxLength={20} /></label>
+            <label>Celkem za položku<input type="number" name="item_total" value={line.total} onChange={(event) => updateLine(line.key, "total", event.target.value)} min="0" step="0.01" required /></label>
             <button type="button" className="remove-line" aria-label="Odebrat položku" onClick={() => removeLine(line.key)}>×</button>
           </div>
         ))}
