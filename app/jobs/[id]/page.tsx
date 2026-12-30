@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withContext } from "../../../lib/db";
 import { requireMembership } from "../../../lib/session";
-import { changeJobStatus, updateJob } from "../actions";
+import { assignWorker, changeJobStatus, endWorkerAssignment, updateJob } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,15 +21,16 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ status?: string; updated?: string }>;
+  searchParams: Promise<{ status?: string; updated?: string; workers?: string }>;
 }) {
   const context = await requireMembership();
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
 
   const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
-  const job = await withContext(context.user.id, context.membership.company_id, (tx) =>
-    tx.job.findFirst({
+  const canAssignWorkers = context.permissions.has("*") || context.permissions.has("jobs.assign_workers");
+  const [job, activeMembers] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const foundJob = await tx.job.findFirst({
       where: {
         id,
         company_id: context.membership.company_id,
@@ -49,9 +50,22 @@ export default async function JobDetailPage({
           orderBy: { changed_at: "desc" },
           include: { author: { include: { user: true } } },
         },
+        jobAssignments: {
+          where: { valid_to: null },
+          orderBy: { valid_from: "asc" },
+          include: { membership: { include: { user: true, role: true } } },
+        },
       },
-    }),
-  );
+    });
+    const members = canAssignWorkers
+      ? await tx.membership.findMany({
+          where: { company_id: context.membership.company_id, status: "active" },
+          orderBy: { user: { name: "asc" } },
+          include: { user: true, role: true },
+        })
+      : [];
+    return [foundJob, members] as const;
+  });
   if (!job) notFound();
 
   const query = await searchParams;
@@ -67,6 +81,8 @@ export default async function JobDetailPage({
         .filter((part) => typeof part === "string" && part.length > 0)
         .join(", ")
     : null;
+  const assignedIds = new Set(job.jobAssignments.map((assignment) => assignment.membership_id));
+  const availableMembers = activeMembers.filter((member) => !assignedIds.has(member.id));
 
   return (
     <main>
@@ -74,12 +90,54 @@ export default async function JobDetailPage({
       <h1>{job.job_number} · {job.title}</h1>
       {query.status === "updated" && <p role="status">Stav zakázky byl změněn.</p>}
       {query.updated === "1" && <p role="status">Zakázka byla upravena.</p>}
+      {query.workers === "updated" && <p role="status">Přiřazení pracovníků bylo aktualizováno.</p>}
       <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
         <h2>Základní údaje</h2>
         <p>Zákazník: {canViewCustomers ? <Link href={"/customers/" + job.customer_id}>{job.customer.name}</Link> : job.customer.name}</p>
         <p>Realizační adresa: {siteAddressLabel ?? "Není nastavena"}</p>
         <p>Stav: <strong>{STATUS_LABELS[job.status] ?? job.status}</strong></p>
         <p>Verze záznamu: {job.version}</p>
+      </section>
+
+      <section style={{ border: "1px solid #bbb", borderRadius: 12, padding: 16, marginBottom: 20 }}>
+        <h2>Přiřazení pracovníci</h2>
+        {job.jobAssignments.length === 0 ? <p>K zakázce zatím nikdo není přiřazen.</p> : (
+          <ul>
+            {job.jobAssignments.map((assignment) => (
+              <li key={assignment.id} style={{ marginBottom: 8 }}>
+                <strong>{assignment.membership.user.name}</strong>
+                {" · "}{assignment.membership.user.email}
+                {" · "}{assignment.membership.role.name}
+                {canAssignWorkers && (
+                  <form action={endWorkerAssignment} style={{ display: "inline", marginLeft: 12 }}>
+                    <input type="hidden" name="job_id" value={job.id} />
+                    <input type="hidden" name="assignment_id" value={assignment.id} />
+                    <button type="submit">Odebrat</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canAssignWorkers && (
+          availableMembers.length > 0 ? (
+            <form action={assignWorker} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+              <input type="hidden" name="job_id" value={job.id} />
+              <label>
+                Přidat pracovníka
+                <select name="membership_id" required defaultValue="" style={{ display: "block", minWidth: 240, padding: 8 }}>
+                  <option value="" disabled>Vyberte člena firmy</option>
+                  {availableMembers.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.user.name} · {member.role.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" style={{ alignSelf: "end", padding: 9 }}>Přiřadit</button>
+            </form>
+          ) : <p>Všichni aktivní členové firmy už jsou přiřazeni.</p>
+        )}
       </section>
 
       {canUpdate && (
