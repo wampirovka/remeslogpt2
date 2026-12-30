@@ -16,6 +16,7 @@ První serverový upload cílí na jednotlivé přílohy zápisů stavebního de
 - Binární soubor se uloží mimo veřejný adresář s oprávněními privátního filesystem adaptéru.
 - Záznam File, FileAttachment a auditní událost se zapisují v jedné databázové transakci. Při chybě transakce se nový fyzický soubor uklidí.
 - Deník zobrazuje přílohy a nabízí autorizované stažení přes interní route.
+- OWNER/ADMIN mohou přílohu odstranit; operace se audituje. Pokud soubor nemá další přílohy, označí se jako smazaný a fyzický objekt se odstraní.
 
 ## Záměrná omezení
 
@@ -24,6 +25,7 @@ První serverový upload cílí na jednotlivé přílohy zápisů stavebního de
 - Není implementována antivirová kontrola ani generování bezpečných náhledů.
 - Přílohy mají zákaznickou viditelnost ve výchozím stavu vypnutou.
 - Offline upload a synchronizace zůstávají mimo tento krok.
+- Při selhání fyzického odstranění zůstane soubor v databázi označen jako smazaný a není dostupný přes download route; úklid osiřelých objektů bude řešen samostatnou údržbovou úlohou.
 
 ## Provozní konfigurace
 
