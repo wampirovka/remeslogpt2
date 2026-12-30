@@ -578,6 +578,7 @@ model JobCostPlan {
   job_id     String               @db.Uuid
   created_by String               @db.Uuid
   created_at DateTime             @default(now()) @db.Timestamptz(3)
+  company    Company              @relation(fields: [company_id], references: [id], onDelete: Restrict)
   job        Job                  @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
   creator    Membership           @relation("JobCostPlanCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
   versions   JobCostPlanVersion[]
@@ -599,6 +600,7 @@ model JobCostPlanVersion {
   created_at    DateTime          @default(now()) @db.Timestamptz(3)
   published_by  String?           @db.Uuid
   published_at  DateTime?         @db.Timestamptz(3)
+  company       Company           @relation(fields: [company_id], references: [id], onDelete: Restrict)
   plan          JobCostPlan       @relation(fields: [company_id, plan_id], references: [company_id, id], onDelete: Restrict)
   creator       Membership        @relation("JobCostPlanVersionCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
   publisher     Membership?       @relation("JobCostPlanVersionPublisher", fields: [company_id, published_by], references: [company_id, id], onDelete: Restrict)
