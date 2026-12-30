@@ -19,7 +19,7 @@ export async function createWorkLog(formData: FormData) {
 
   if (!UUID.test(jobId)) throw new Error("Neplatná zakázka.");
   const offsetMinutes = Number(formData.get("timezone_offset") ?? 0);
-  const localDatePattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/;
+  const localDatePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
   if (!Number.isInteger(offsetMinutes) || offsetMinutes < -840 || offsetMinutes > 840 ||
       !localDatePattern.test(startedValue) || !localDatePattern.test(endedValue)) {
     throw new Error("Vyplňte platný začátek a konec práce.");

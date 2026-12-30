@@ -19,7 +19,7 @@ function duration(start: Date, end: Date, pause: number) {
 export default async function WorkLogsPage() {
   const context = await requireMembership();
   const canReview = context.permissions.has("*") || context.permissions.has("jobs.worklog.review");
-  const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all");
+  const canViewAll = context.permissions.has("*") || context.permissions.has("jobs.view_all") || context.permissions.has("jobs.worklog.view_all");
   const logs = await withContext(context.user.id, context.membership.company_id, (tx) =>
     tx.workLog.findMany({
       where: {

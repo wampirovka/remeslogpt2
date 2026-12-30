@@ -7,7 +7,7 @@ ON CONFLICT (code) DO NOTHING;
 INSERT INTO role_permissions(company_id, role_id, permission_code)
 SELECT r.company_id, r.id, permission_code
 FROM roles r
-CROSS JOIN (VALUES ('jobs.view_all'), ('jobs.worklog.create'), ('jobs.worklog.review')) p(permission_code)
+CROSS JOIN (VALUES ('jobs.view_all'), ('jobs.worklog.view_all'), ('jobs.worklog.create'), ('jobs.worklog.review')) p(permission_code)
 WHERE r.system_key = 'MANAGER'
 ON CONFLICT DO NOTHING;
 
