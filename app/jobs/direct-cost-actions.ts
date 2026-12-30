@@ -69,3 +69,37 @@ export async function voidJobDirectCost(formData: FormData) {
   revalidatePath("/jobs/"+jobId);
   redirect("/jobs/"+jobId+"?directcost=voided");
 }
+
+
+export async function importPurchaseAllocationAsDirectCost(formData: FormData) {
+  const context = await requirePermission("jobs.cost_plan.manage");
+  const allocationId = String(formData.get("allocation_id") ?? "");
+  const category = String(formData.get("category") ?? "");
+  const jobId = String(formData.get("job_id") ?? "");
+  if (!UUID.test(allocationId) || !UUID.test(jobId) || !["subcontract","transport","other"].includes(category)) {
+    throw new Error("Vyberte platnou alokaci a kategorii nákladu.");
+  }
+  const companyId = context.membership.company_id;
+  await withContext(context.user.id, companyId, async (tx) => {
+    const inserted = await tx.$executeRaw`
+      INSERT INTO job_direct_costs
+        (id,company_id,job_id,category,description,occurred_on,amount_czk,supplier_name,
+         source_type,source_allocation_id,created_by)
+      SELECT gen_random_uuid(),a.company_id,a.job_id,${category},pi.name,
+             COALESCE(pd.issued_on,CURRENT_DATE),a.amount,pd.supplier_name,
+             'purchase_allocation',a.id,${context.membership.id}::uuid
+      FROM purchase_item_allocations a
+      JOIN purchase_items pi ON pi.company_id=a.company_id AND pi.id=a.item_id
+      JOIN purchase_documents pd ON pd.company_id=pi.company_id AND pd.id=pi.document_id
+      WHERE a.company_id=${companyId}::uuid AND a.id=${allocationId}::uuid
+        AND a.job_id=${jobId}::uuid AND pd.currency='CZK' AND pd.status='recorded'
+        AND pi.material_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM job_direct_costs dc
+          WHERE dc.company_id=a.company_id AND dc.source_allocation_id=a.id)
+    `;
+    if (inserted !== 1) throw new Error("Alokaci nelze převzít. Ověřte měnu, stav dokladu, typ položky nebo zda už nebyla použita.");
+    await recordAuditEvent(tx,{companyId,userId:context.user.id,action:"job.direct_cost_imported_from_purchase",entity:"purchase_item_allocation",entityId:allocationId,data:{jobId,category}});
+  });
+  revalidatePath("/jobs/"+jobId);
+  redirect("/jobs/"+jobId+"?directcost=imported");
+}
