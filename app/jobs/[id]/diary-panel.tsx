@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { withContext } from "../../../lib/db";
-import { createDiaryEntry, reviseDiaryEntry, removeDiaryAttachment, updateDiaryAttachment } from "../diary-actions";
+import { createDiaryEntry, reviseDiaryEntry, removeDiaryAttachment, updateDiaryAttachment, updateDiaryEntryVisibility } from "../diary-actions";
 
 export default async function DiaryPanel({
   jobId,
@@ -60,6 +60,18 @@ export default async function DiaryPanel({
                 <p><strong>{entry.occurred_at.toLocaleString("cs-CZ")}</strong> · {entry.author.user.name}</p>
                 <p style={{ whiteSpace: "pre-wrap" }}>{latest?.text ?? "Text zápisu není dostupný."}</p>
                 <small>Aktuální revize {latest?.revision ?? "?"}{latest ? " · upravil/a " + latest.editor.user.name + " · " + latest.edited_at.toLocaleString("cs-CZ") : ""}</small>
+                {canEdit && (
+                  <form action={updateDiaryEntryVisibility} style={{ marginTop: 8 }}>
+                    <input type="hidden" name="job_id" value={jobId} />
+                    <input type="hidden" name="entry_id" value={entry.id} />
+                    <label>
+                      <input type="checkbox" name="customer_visible" defaultChecked={entry.customer_visible} />
+                      Zveřejnit tento zápis zákazníkovi v portálu
+                    </label>
+                    <button type="submit" style={{ marginLeft: 8 }}>Uložit viditelnost</button>
+                  </form>
+                )}
+                {entry.customer_visible && <small> · Zápis je zveřejněn zákazníkovi</small>}
                 {entry.fileAttachments.length > 0 && (
                   <div style={{ marginTop: 10 }}>
                     <strong>Přílohy</strong>
