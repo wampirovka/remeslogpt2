@@ -73,6 +73,9 @@ export async function voidJobDirectCost(formData: FormData) {
 
 export async function importPurchaseAllocationAsDirectCost(formData: FormData) {
   const context = await requirePermission("jobs.cost_plan.manage");
+  if (!context.permissions.has("*") && (!context.permissions.has("purchases.view") || !context.permissions.has("purchases.allocate"))) {
+    throw new Error("K převzetí nákupní alokace potřebujete také oprávnění k nákupům.");
+  }
   const allocationId = String(formData.get("allocation_id") ?? "");
   const category = String(formData.get("category") ?? "");
   const jobId = String(formData.get("job_id") ?? "");
