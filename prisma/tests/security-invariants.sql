@@ -69,13 +69,13 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'INSERT')
      OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'UPDATE')
      OR has_table_privilege('remeslo_web', 'customer_portal_identities', 'DELETE') THEN
-    RAISE EXCEPTION 'Portal identities must be read-only for the web role until audited write operations exist';
+    RAISE EXCEPTION 'Portal identities must remain read-only through direct table access';
   END IF;
   IF NOT has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'SELECT')
      OR has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'INSERT')
      OR has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'UPDATE')
      OR has_table_privilege('remeslo_web', 'customer_portal_access_tokens', 'DELETE') THEN
-    RAISE EXCEPTION 'Portal access tokens must be read-only for the web role until atomic token operations exist';
+    RAISE EXCEPTION 'Portal access tokens must remain read-only through direct table access';
   END IF;
 
   IF has_table_privilege('remeslo_web', 'audit_logs', 'UPDATE')
