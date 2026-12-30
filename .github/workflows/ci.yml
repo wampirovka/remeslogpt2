@@ -52,6 +52,9 @@ jobs:
       - name: Seed development identities
         run: node prisma/seed-auth.mjs
 
+      - name: Verify database security invariants
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/security-invariants.sql
+
       - name: Validate Prisma schema
         run: npx prisma validate
 
