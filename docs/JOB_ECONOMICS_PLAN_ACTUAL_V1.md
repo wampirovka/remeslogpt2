@@ -16,8 +16,8 @@ Zachovávají se tři nezávislé pohledy:
 - job_cost_plan_versions – koncept a publikované verze s autorem, časem a důvodem publikace.
 - job_cost_plan_items – kategorie, popis, množství, jednotka a plánovaný jednotkový náklad v CZK.
 - Oprávnění jobs.cost_plan.view a jobs.cost_plan.manage; OWNER/ADMIN mají standardní wildcard a MANAGER má explicitní přístup.
-- Server actions pro přidání položky, odebrání položky konceptu a publikaci.
-- UI rozpočtu na detailu zakázky.
+- Server actions pro přidání a úpravu položky konceptu, odebrání položky konceptu a publikaci.
+- UI rozpočtu na detailu zakázky zobrazuje seskupené verze a součty; publikovaný plán porovnává se skutečnými náklady pouze tehdy, když jsou skutečné náklady úplně oceněné.
 - Tenant RLS, složené tenant FK, auditní události a DB ochrana publikovaných verzí/položek.
 - Publikovaná verze se nepřepisuje. Nová úprava po publikaci vytvoří další koncept/verzi; historická verze zůstane zachována.
 
@@ -66,8 +66,8 @@ Marže a zisk se vypočítají až tehdy, když existuje důvěryhodný výnosov
 
 ## Další implementační kroky
 
-1. Přidat úpravu existujících položek konceptu a explicitní vytvoření nové verze.
-2. Zobrazit souhrn plán vs. skutečnost s indikátorem úplnosti a přesnými kategoriemi.
+1. Doplnit kategoriální rozpad plánovaných a skutečných nákladů a historii změn rozpočtu.
+2. Přidat explicitní vytvoření nové verze a přenos vybraných položek z předchozí verze.
 3. Připojit zákaznické nabídky a fakturaci jako samostatné domény.
 4. Přidat další přímé náklady a subdodávky přes deduplikované zdrojové vazby.
 
