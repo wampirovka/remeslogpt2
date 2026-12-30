@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { withContext } from "../../../lib/db";
-import { createDiaryEntry, reviseDiaryEntry, removeDiaryAttachment } from "../diary-actions";
+import { createDiaryEntry, reviseDiaryEntry, removeDiaryAttachment, updateDiaryAttachment } from "../diary-actions";
 
 export default async function DiaryPanel({
   jobId,
@@ -66,15 +66,48 @@ export default async function DiaryPanel({
                     <ul>
                       {entry.fileAttachments.map((attachment) => (
                         <li key={attachment.id}>
+                          {attachment.file.mime_type.startsWith("image/") && (
+                            <a href={`/api/files/attachments/${attachment.id}/preview`} target="_blank" rel="noreferrer">
+                              <img
+                                src={`/api/files/attachments/${attachment.id}/preview`}
+                                alt={attachment.caption ?? attachment.file.original_filename ?? "Fotografie ze zakázky"}
+                                loading="lazy"
+                                style={{ display: "block", maxWidth: 240, maxHeight: 180, objectFit: "contain", borderRadius: 6, margin: "8px 0" }}
+                              />
+                            </a>
+                          )}
                           <Link href={`/api/files/attachments/${attachment.id}`} target="_blank">{attachment.file.original_filename ?? "Soubor"}</Link>
                           {" · "}{Number(attachment.file.size_bytes) < 1024 * 1024
                             ? `${Math.ceil(Number(attachment.file.size_bytes) / 1024)} kB`
                             : `${(Number(attachment.file.size_bytes) / (1024 * 1024)).toFixed(1)} MB`}
-                          {canEdit && <form action={removeDiaryAttachment} style={{ display: "inline", marginLeft: 10 }}>
-                            <input type="hidden" name="job_id" value={jobId} />
-                            <input type="hidden" name="attachment_id" value={attachment.id} />
-                            <button type="submit" formNoValidate>Odstranit přílohu</button>
-                          </form>}
+                          {attachment.caption && <p style={{ margin: "4px 0" }}>{attachment.caption}</p>}
+                          {attachment.customer_visible && <small> · Viditelné zákazníkovi</small>}
+                          {canEdit && (
+                            <>
+                              <details style={{ marginTop: 6 }}>
+                                <summary>Upravit popisek a viditelnost</summary>
+                                <form action={updateDiaryAttachment} style={{ display: "grid", gap: 6, maxWidth: 360, marginTop: 6 }}>
+                                  <input type="hidden" name="job_id" value={jobId} />
+                                  <input type="hidden" name="attachment_id" value={attachment.id} />
+                                  <label>Popisek
+                                    <input name="caption" maxLength={500} defaultValue={attachment.caption ?? ""} style={{ display: "block", width: "100%", padding: 6 }} />
+                                  </label>
+                                  <label>Pořadí
+                                    <input name="sort_order" type="number" min={0} max={100000} defaultValue={attachment.sort_order} style={{ display: "block", width: 100, padding: 6 }} />
+                                  </label>
+                                  <label>
+                                    <input name="customer_visible" type="checkbox" defaultChecked={attachment.customer_visible} /> Zobrazit zákazníkovi
+                                  </label>
+                                  <button type="submit">Uložit nastavení přílohy</button>
+                                </form>
+                              </details>
+                              <form action={removeDiaryAttachment} style={{ display: "inline", marginLeft: 10 }}>
+                                <input type="hidden" name="job_id" value={jobId} />
+                                <input type="hidden" name="attachment_id" value={attachment.id} />
+                                <button type="submit" formNoValidate>Odstranit přílohu</button>
+                              </form>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>
