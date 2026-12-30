@@ -55,6 +55,9 @@ jobs:
       - name: Verify database security invariants
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/security-invariants.sql
 
+      - name: Verify job numbering
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/job-numbering.sql
+
       - name: Validate Prisma schema
         run: npx prisma validate
 
