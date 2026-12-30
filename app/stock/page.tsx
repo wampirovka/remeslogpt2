@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { withContext } from "../../lib/db";
 import { requirePermission } from "../../lib/session";
-import { createMaterial } from "./actions";
+import { createMaterial, createStockAdjustment } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ const LABELS: Record<string, string> = {
   adjustment_out: "Inventurní výdej",
 };
 
-export default async function StockPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
+export default async function StockPage({ searchParams }: { searchParams: Promise<{ created?: string; adjusted?: string }> }) {
   const context = await requirePermission("stock.view");
   const canManage = context.permissions.has("*") || context.permissions.has("stock.manage");
   const canViewCosts = context.permissions.has("*");
@@ -54,6 +54,19 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       </header>
       <nav className="main-nav"><Link href="/">Přehled</Link><Link href="/purchases">Nákupy a materiál</Link><Link href="/stock" aria-current="page">Sklad</Link></nav>
       {query.created === "1" && <p role="status">Materiál byl přidán do katalogu.</p>}
+      {query.adjusted === "1" && <p role="status">Inventurní korekce byla zapsána do skladové knihy.</p>}
+      {(context.permissions.has("*") || context.permissions.has("stock.adjust")) && materials.length > 0 && <section className="purchase-section">
+        <div className="section-heading"><div><div className="eyebrow">INVENTURA</div><h2>Korekce skladového stavu</h2></div></div>
+        <p className="muted">Korekce vytvoří nový neměnný skladový pohyb. Historické záznamy se neupravují. Výdej nad aktuální stav databáze odmítne.</p>
+        <form action={createStockAdjustment} className="purchase-form-grid">
+          <label>Materiál<select name="material_id" required defaultValue=""><option value="" disabled>Vyberte materiál</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name} · {material.quantity} {material.unit || "ks"}</option>)}</select></label>
+          <label>Typ korekce<select name="adjustment_type" required defaultValue="adjustment_in"><option value="adjustment_in">Inventurní příjem (navýšit stav)</option><option value="adjustment_out">Inventurní výdej (snížit stav)</option></select></label>
+          <label>Množství<input name="quantity" required inputMode="decimal" placeholder="Např. 2,500" /></label>
+          <label>Interní ocenění příjmu (CZK, volitelné)<input name="cost_total_czk" inputMode="decimal" placeholder="Pouze při inventurním příjmu" /></label>
+          <label className="purchase-form-wide">Důvod korekce<textarea name="reason" required minLength={5} maxLength={900} placeholder="Např. fyzická inventura, nalezené 2 ks materiálu…" /></label>
+          <button type="submit">Zapsat inventurní korekci</button>
+        </form>
+      </section>}
       {canManage && <section className="purchase-section">
         <div className="section-heading"><div><div className="eyebrow">KATALOG</div><h2>Nový materiál</h2></div></div>
         <form action={createMaterial} className="purchase-form-grid">
