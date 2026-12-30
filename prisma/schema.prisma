@@ -96,6 +96,7 @@ model Company {
   laborCostRates  LaborCostRate[]
   jobCostPlans    JobCostPlan[]
   jobDirectCosts  JobDirectCost[]
+  offers          Offer[]
 
   @@map("companies")
 }
@@ -179,6 +180,9 @@ model Membership {
   jobCostPlanVersionsPublished JobCostPlanVersion[] @relation("JobCostPlanVersionPublisher")
   jobDirectCostsCreated JobDirectCost[] @relation("JobDirectCostCreator")
   jobDirectCostsVoided JobDirectCost[] @relation("JobDirectCostVoider")
+  offersCreated       Offer[] @relation("OfferCreator")
+  offerVersionsCreated OfferVersion[] @relation("OfferVersionCreator")
+  offerVersionsPublished OfferVersion[] @relation("OfferVersionPublisher")
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
@@ -315,6 +319,7 @@ model Job {
   stockMovementLines      StockMovementLine[]
   jobCostPlans            JobCostPlan[]
   directCosts             JobDirectCost[]
+  offers                  Offer[]
 
   @@unique([company_id, id])
   @@unique([company_id, customer_id, id])
@@ -824,4 +829,92 @@ model Verification {
   updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(3)
   @@index([identifier])
   @@map("verifications")
+}
+
+
+enum OfferStatus {
+  draft
+  sent
+  accepted
+  rejected
+  expired
+  withdrawn
+}
+
+enum OfferVersionStatus {
+  draft
+  published
+}
+
+model Offer {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  company_id         String      @db.Uuid
+  job_id             String      @db.Uuid
+  offer_number       String      @db.VarChar(40)
+  status             OfferStatus @default(draft)
+  created_by         String      @db.Uuid
+  created_at         DateTime    @default(now()) @db.Timestamptz(3)
+  updated_at         DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  version            Int         @default(1)
+  company            Company     @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  job                Job         @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
+  creator            Membership @relation("OfferCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  versions           OfferVersion[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, offer_number])
+  @@index([company_id, job_id, created_at])
+  @@map("offers")
+}
+
+model OfferVersion {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  company_id     String             @db.Uuid
+  offer_id       String             @db.Uuid
+  version_number Int
+  status         OfferVersionStatus @default(draft)
+  title          String             @db.VarChar(200)
+  scope_description String?         @db.VarChar(5000)
+  issued_on      DateTime           @db.Date
+  valid_until    DateTime?          @db.Date
+  currency       String             @default("CZK") @db.Char(3)
+  subtotal       Decimal            @default(0) @db.Decimal(14,2)
+  discount_total Decimal            @default(0) @db.Decimal(14,2)
+  total          Decimal            @default(0) @db.Decimal(14,2)
+  payment_terms  String?            @db.VarChar(2000)
+  delivery_terms String?            @db.VarChar(2000)
+  note           String?            @db.VarChar(2000)
+  customer_snapshot Json
+  company_snapshot Json
+  created_by     String             @db.Uuid
+  created_at     DateTime           @default(now()) @db.Timestamptz(3)
+  published_by   String?            @db.Uuid
+  published_at   DateTime?          @db.Timestamptz(3)
+  offer          Offer              @relation(fields: [company_id, offer_id], references: [company_id, id], onDelete: Restrict)
+  creator        Membership         @relation("OfferVersionCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  publisher      Membership?        @relation("OfferVersionPublisher", fields: [company_id, published_by], references: [company_id, id], onDelete: Restrict)
+  items          OfferItem[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, offer_id, version_number])
+  @@index([company_id, offer_id, version_number(sort: Desc)])
+  @@map("offer_versions")
+}
+
+model OfferItem {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  company_id   String       @db.Uuid
+  version_id   String       @db.Uuid
+  sort_order   Int          @default(0)
+  description  String       @db.VarChar(500)
+  quantity     Decimal      @db.Decimal(14,3)
+  unit         String?      @db.VarChar(20)
+  unit_price   Decimal      @db.Decimal(14,4)
+  discount_percent Decimal @default(0) @db.Decimal(5,2)
+  line_total   Decimal      @db.Decimal(14,2)
+  version      OfferVersion @relation(fields: [company_id, version_id], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@index([company_id, version_id, sort_order])
+  @@map("offer_items")
 }
