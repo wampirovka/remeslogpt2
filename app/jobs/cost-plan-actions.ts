@@ -18,7 +18,7 @@ function decimal(value: string, scale: number, label: string) {
 }
 
 async function ensureDraft(tx: Prisma.TransactionClient, companyId: string, jobId: string, membershipId: string) {
-  await tx.$executeRaw`SELECT id FROM jobs WHERE company_id = ${companyId}::uuid AND id = ${jobId}::uuid FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM jobs WHERE company_id = ${companyId}::uuid AND id = ${jobId}::uuid FOR UPDATE`;
   let plan = await tx.$queryRaw<Array<{id:string}>>`SELECT id::text FROM job_cost_plans WHERE company_id = ${companyId}::uuid AND job_id = ${jobId}::uuid FOR UPDATE`;
   if (!plan[0]) {
     const id = randomUUID();
@@ -82,8 +82,10 @@ export async function publishJobCostPlan(formData: FormData) {
   const jobId=String(formData.get("job_id")??""), reason=String(formData.get("reason")??"").trim();
   if(!UUID.test(jobId)||reason.length<5||reason.length>900) throw new Error("Uveďte důvod publikace (5 až 900 znaků).");
   await withContext(context.user.id,context.membership.company_id,async tx=>{
-    const row=await tx.$queryRaw<Array<{id:string;item_count:bigint}>>`SELECT v.id::text,COUNT(i.id) AS item_count FROM job_cost_plans p JOIN job_cost_plan_versions v ON v.company_id=p.company_id AND v.plan_id=p.id LEFT JOIN job_cost_plan_items i ON i.company_id=v.company_id AND i.version_id=v.id WHERE p.company_id=${context.membership.company_id}::uuid AND p.job_id=${jobId}::uuid AND v.status='draft' GROUP BY v.id FOR UPDATE OF v`;
-    if(!row[0]||row[0].item_count===BigInt(0)) throw new Error("Prázdný rozpočet nelze publikovat.");
+    const row=await tx.$queryRaw<Array<{id:string}>>`SELECT v.id::text FROM job_cost_plans p JOIN job_cost_plan_versions v ON v.company_id=p.company_id AND v.plan_id=p.id WHERE p.company_id=${context.membership.company_id}::uuid AND p.job_id=${jobId}::uuid AND v.status='draft' FOR UPDATE OF v`;
+    if(!row[0]) throw new Error("Koncept rozpočtu nebyl nalezen.");
+    const count=await tx.$queryRaw<Array<{item_count:bigint}>>`SELECT COUNT(*) AS item_count FROM job_cost_plan_items WHERE company_id=${context.membership.company_id}::uuid AND version_id=${row[0].id}::uuid`;
+    if(!count[0]||count[0].item_count===BigInt(0)) throw new Error("Prázdný rozpočet nelze publikovat.");
     const updated=await tx.$executeRaw`UPDATE job_cost_plan_versions SET status='published',reason=${reason},published_by=${context.membership.id}::uuid,published_at=now() WHERE company_id=${context.membership.company_id}::uuid AND id=${row[0].id}::uuid AND status='draft'`;
     if(updated!==1) throw new Error("Koncept mezitím změnil stav. Obnovte stránku.");
     await recordAuditEvent(tx,{companyId:context.membership.company_id,userId:context.user.id,action:"job.cost_plan_published",entity:"job_cost_plan_version",entityId:row[0].id,data:{jobId,reason}});
