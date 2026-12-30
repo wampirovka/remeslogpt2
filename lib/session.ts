@@ -33,10 +33,18 @@ export async function requireMembership() {
 }
 
 
+export class AuthorizationError extends Error {
+  readonly status = 403;
+  constructor() {
+    super("FORBIDDEN");
+    this.name = "AuthorizationError";
+  }
+}
+
 export async function requirePermission(permission: string) {
   const context = await requireMembership();
   if (!context.permissions.has("*") && !context.permissions.has(permission)) {
-    throw new Error("FORBIDDEN");
+    throw new AuthorizationError();
   }
   return context;
 }
