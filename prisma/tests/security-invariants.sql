@@ -87,7 +87,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items','offer_decisions']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items','offer_decisions','portal_job_messages']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -199,6 +199,18 @@ BEGIN
        SELECT 1 FROM pg_proc p
        WHERE p.pronamespace='public'::regnamespace
          AND p.proname='portal_customer_attachment_payload'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_customer_job_messages'
+         AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       WHERE p.pronamespace='public'::regnamespace
+         AND p.proname='portal_customer_send_job_message'
          AND has_function_privilege('remeslo_app',p.oid,'EXECUTE')
      ) THEN
     RAISE EXCEPTION 'Portal invitation and overview entry points must be executable by the application role';
