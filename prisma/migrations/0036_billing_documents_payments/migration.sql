@@ -177,8 +177,9 @@ BEGIN
  INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
  VALUES(v_company,app_user(),'finance.billing_'||lower(TG_OP),CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'billing_document' ELSE 'billing_document_item' END,
         OLD.id,jsonb_build_object('documentId',v_document,'reason',v_reason,'before',v_before,'after',v_after));
- RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
-END $$;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $;
 CREATE TRIGGER billing_documents_change_audit BEFORE UPDATE OR DELETE ON billing_documents
  FOR EACH ROW EXECUTE FUNCTION billing_record_document_change();
 CREATE TRIGGER billing_document_items_change_audit BEFORE UPDATE OR DELETE ON billing_document_items
@@ -290,8 +291,9 @@ BEGIN
    VALUES(OLD.company_id,app_user(),'finance.advance_application_'||lower(TG_OP),'advance_application',OLD.id,
     jsonb_build_object('reason',v_reason,'before',to_jsonb(OLD),'after',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END));
  END IF;
- RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
-END $$;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $;
 CREATE TRIGGER advance_applications_change_audit BEFORE UPDATE OR DELETE ON advance_applications
  FOR EACH ROW EXECUTE FUNCTION billing_advance_application_audit();
 
@@ -309,8 +311,9 @@ BEGIN
   VALUES(OLD.company_id,app_user(),'finance.payment_allocation_'||lower(TG_OP),'payment_allocation',OLD.id,
    jsonb_build_object('reason',v_reason,'before',to_jsonb(OLD),'after',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END));
  END IF;
- RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
-END $$;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $;
 CREATE TRIGGER payment_allocations_change_audit BEFORE UPDATE OR DELETE ON payment_allocations
  FOR EACH ROW EXECUTE FUNCTION billing_payment_allocation_audit();
 
