@@ -139,3 +139,13 @@ GET nikdy nespotřebovává přístupový token; rozhodnutí nabídky je explici
 - Stahování a náhledy souborů používají oddělenou databázovou funkci, která vrací metadata pouze při současném splnění obou příznaků viditelnosti a aktivního přístupu. Soubory zůstávají v privátním úložišti.
 - Zveřejnění a skrytí zápisu se zapisuje do auditního logu. Změny viditelnosti příloh se již auditují samostatně.
 - Zákazník nevidí interní zápisy ani přílohy, které firma výslovně nezveřejnila.
+
+
+## Komunikace mezi zákazníkem a firmou
+
+- Konverzace je vedena samostatně pro každou zakázku. Zákazník vidí pouze zakázky navázané na jeho aktivní zákaznickou identitu.
+- Zákazník odesílá zprávy přes databázovou funkci, která ověřuje přihlášeného uživatele, aktivní identitu, zákazníka zakázky a stav zakázky.
+- Firemní uživatel potřebuje oprávnění `jobs.portal_messages`; navíc musí mít přístup k zakázce podle běžných pravidel přiřazení nebo oprávnění `jobs.view_all`.
+- Zprávy jsou append-only: aplikace neposkytuje mazání ani přepis odeslaných zpráv. Každá zpráva obsahuje autora a čas odeslání.
+- Zprávy se neodesílají e-mailem ani SMS. Jde o komunikaci uvnitř portálu; notifikace budou samostatná navazující etapa.
+- Přímý zákaznický přístup k tabulce je omezen RLS a oprávněními. Zákaznické čtení a zápis probíhá přes úzce vymezené SECURITY DEFINER funkce.
