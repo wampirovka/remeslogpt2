@@ -122,3 +122,48 @@ export async function createFinancialMovement(formData: FormData) {
   revalidatePath("/finance");
   redirect("/finance?movement=created");
 }
+
+export async function reverseFinancialMovement(formData: FormData) {
+  const context = await requirePermission("finance.movements.reverse");
+  const movementId = String(formData.get("movement_id") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!UUID.test(movementId)) throw new Error("Neplatný finanční pohyb.");
+  if (reason.length < 5 || reason.length > 1000) throw new Error("Důvod storna musí mít 5 až 1000 znaků.");
+  const reversalId = randomUUID();
+  const reversalDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const original = await tx.financialMovement.findFirst({
+      where: { id: movementId, company_id: context.membership.company_id, movement_kind: "transaction" },
+      include: { reversalMovements: true },
+    });
+    if (!original) throw new Error("Pohyb nebyl nalezen nebo jej nelze stornovat.");
+    if (original.reversalMovements.length) throw new Error("Tento pohyb už byl stornován.");
+    await tx.financialMovement.create({ data: {
+      id: reversalId,
+      company_id: context.membership.company_id,
+      account_id: original.account_id,
+      direction: original.direction === "income" ? "expense" : "income",
+      movement_kind: "reversal",
+      occurred_on: parseDate(reversalDate),
+      amount: original.amount,
+      currency: original.currency,
+      counterparty: original.counterparty,
+      description: "Storno pohybu " + original.id.slice(0, 8),
+      reverses_movement_id: original.id,
+      reversal_reason: reason,
+      created_by: context.membership.id,
+    }});
+    await recordAuditEvent(tx, {
+      companyId: context.membership.company_id,
+      userId: context.user.id,
+      action: "finance.movement_reversed",
+      entity: "financial_movement",
+      entityId: reversalId,
+      data: { originalMovementId: original.id, reason, amount: original.amount.toString(), currency: original.currency },
+    });
+  });
+  revalidatePath("/finance");
+  revalidatePath("/finance/payables");
+  revalidatePath("/finance/invoices");
+  redirect("/finance?movement=reversed");
+}
