@@ -71,7 +71,7 @@ export async function updateBillingDocumentItem(form:FormData){
   await setReason(tx,why);
   const rows=await tx.$executeRaw`UPDATE billing_document_items SET description=${description},quantity=${qty}::numeric,unit=${unit||null},unit_price=${price}::numeric,vat_rate=${vat===""?null:vat}::numeric,
    line_net=round(${qty}::numeric*${price}::numeric,2),line_vat=round(${qty}::numeric*${price}::numeric*COALESCE(${vat===""?null:vat}::numeric,0)/100,2),
-   line_total=round(${qty}::numeric*${price}::numeric*(1+COALESCE(${vat===""?null:vat}::numeric,0)/100),2)
+   line_total=round(${qty}::numeric*${price}::numeric,2)+round(${qty}::numeric*${price}::numeric*COALESCE(${vat===""?null:vat}::numeric,0)/100,2)
    WHERE company_id=${c.membership.company_id}::uuid AND document_id=${documentId}::uuid AND id=${itemId}::uuid`;
   if(!rows)throw new Error("Položka nebyla nalezena.");
   await recordAuditEvent(tx,{companyId:c.membership.company_id,userId:c.user.id,action:"finance.billing_item_edited",entity:"billing_document_item",entityId:itemId,data:{documentId,reason:why}});
