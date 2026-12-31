@@ -12,7 +12,7 @@ export async function GET(request:NextRequest){
  const rows=await withContext(c.user.id,c.membership.company_id,tx=>tx.$queryRaw<any[]>\`SELECT m.id,m.occurred_on,m.direction,m.amount,m.currency,m.counterparty,m.description,m.external_reference,
   a.name AS account_name,a.account_type,cat.code AS category_code,cat.name AS category_name,cat.tax_treatment,
   COALESCE(string_agg(DISTINCT d.document_number,', ' ORDER BY d.document_number),'') AS linked_documents,
-  COALESCE(sum(DISTINCT p.amount),0) AS allocated_amount
+  COALESCE((SELECT sum(p2.amount) FROM payment_allocations p2 WHERE p2.company_id=m.company_id AND p2.movement_id=m.id),0) AS allocated_amount
   FROM financial_movements m
   JOIN finance_accounts a ON a.company_id=m.company_id AND a.id=m.account_id
   LEFT JOIN finance_categories cat ON cat.company_id=m.company_id AND cat.id=m.category_id
