@@ -179,7 +179,7 @@ export async function correctCashVoucher(formData: FormData) {
   if (counterparty.length > 200 || purpose.length > 500) throw new Error("Text pokladního dokladu je příliš dlouhý.");
   if (reason.length < 5 || reason.length > 1000) throw new Error("Důvod opravy musí mít 5 až 1000 znaků.");
   await withContext(context.user.id, context.membership.company_id, async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.change_reason', ${reason}, true)`;
+    await tx.$queryRaw`SELECT set_config('app.change_reason', ${reason}, true)`;
     const result = await tx.cashVoucher.updateMany({
       where: { id: voucherId, company_id: context.membership.company_id },
       data: { counterparty: counterparty || null, purpose: purpose || null },
