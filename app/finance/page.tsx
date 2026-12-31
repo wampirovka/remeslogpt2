@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "../../lib/session";
 import { withContext } from "../../lib/db";
-import { createFinanceAccount, createFinanceCategory, createFinancialMovement } from "./actions";
+import { createFinanceAccount, createFinanceCategory, createFinancialMovement, reverseFinancialMovement } from "./actions";
 
 export const dynamic = "force-dynamic";
 const money = (value: number, currency: string) => new Intl.NumberFormat("cs-CZ", { style: "currency", currency }).format(value);
@@ -14,11 +14,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const canManageAccounts = context.permissions.has("*") || context.permissions.has("finance.accounts.manage");
   const canManageCategories = context.permissions.has("*") || context.permissions.has("finance.categories.manage");
   const canCreateMovements = context.permissions.has("*") || context.permissions.has("finance.movements.create");
+  const canReverseMovements = context.permissions.has("*") || context.permissions.has("finance.movements.reverse");
   const data = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const [accounts, categories, movements] = await Promise.all([
       tx.financeAccount.findMany({ where: { company_id: context.membership.company_id }, orderBy: [{ is_active: "desc" }, { account_type: "asc" }, { name: "asc" }] }),
       tx.financeCategory.findMany({ where: { company_id: context.membership.company_id, is_active: true }, orderBy: [{ direction: "asc" }, { name: "asc" }] }),
-      tx.financialMovement.findMany({ where: { company_id: context.membership.company_id }, include: { account: true, category: true, creator: { include: { user: true } } }, orderBy: [{ occurred_on: "desc" }, { created_at: "desc" }], take: 50 }),
+      tx.financialMovement.findMany({ where: { company_id: context.membership.company_id }, include: { account: true, category: true, creator: { include: { user: true } }, reversalMovements: true, paymentAllocations: true, purchasePaymentAllocations: true }, orderBy: [{ occurred_on: "desc" }, { created_at: "desc" }], take: 50 }),
     ]);
     const balances = await tx.financialMovement.groupBy({ by: ["account_id", "direction"], where: { company_id: context.membership.company_id }, _sum: { amount: true } });
     return { accounts, categories, movements, balances };
@@ -33,6 +34,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     {params.account === "created" && <p role="status">Účet nebo pokladna byla založena.</p>}
     {params.category === "created" && <p role="status">Kategorie byla vytvořena.</p>}
     {params.movement === "created" && <p role="status">Finanční pohyb byl zaevidován.</p>}
+    {params.movement === "reversed" && <p role="status">Pohyb byl stornován. Původní záznam zůstal zachovaný.</p>}
     <section className="panel"><h2>Účty a pokladny</h2>
       {data.accounts.length === 0 ? <p>Zatím není založen žádný bankovní účet ani pokladna.</p> : <div className="worklog-list">{data.accounts.map(account => <article className="worklog-row" key={account.id}><div className="worklog-main"><strong>{account.name}</strong><span>{account.account_type === "bank" ? "Bankovní účet" : "Pokladna"} · {account.currency}{account.bank_account_number ? " · " + account.bank_account_number + (account.bank_code ? "/" + account.bank_code : "") : ""}{account.iban ? " · " + account.iban : ""}{!account.is_active ? " · neaktivní" : ""}</span></div><strong>{money(accountBalances.get(account.id) ?? 0, account.currency)}</strong></article>)}</div>}
       {canManageAccounts && <><h3>Přidat účet nebo pokladnu</h3><form action={createFinanceAccount} className="worklog-form">
@@ -73,7 +75,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     </section>}
     {(context.permissions.has("*") || context.permissions.has("finance.tax_export")) && <section className="panel"><h2>Daňová evidence · export</h2><p>Export zahrnuje skutečné bankovní a pokladní pohyby podle data úhrady. Vystavená faktura bez platby se jako příjem nezapočítá.</p><form action="/finance/tax-export" method="get" className="worklog-form"><label>Od<input type="date" name="from" required defaultValue={today.slice(0,4)+"-01-01"}/></label><label>Do<input type="date" name="to" required defaultValue={today}/></label><button type="submit">Stáhnout CSV pro daňovou evidenci</button></form><form action="/finance/tax-export" method="get" className="worklog-form"><input type="hidden" name="format" value="summary"/><label>Od<input type="date" name="from" required defaultValue={today.slice(0,4)+"-01-01"}/></label><label>Do<input type="date" name="to" required defaultValue={today}/></label><button type="submit">Stáhnout souhrn příjmů a výdajů CSV</button></form></section>}
     <section className="panel"><h2>Poslední pohyby</h2>
-      {data.movements.length === 0 ? <p>Žádné finanční pohyby zatím nejsou evidovány.</p> : <div className="worklog-list">{data.movements.map(movement => <article className="worklog-row" key={movement.id}><div className="worklog-main"><strong>{movement.description || (movement.movement_kind === "opening" ? "Počáteční zůstatek" : "Finanční pohyb")}</strong><span>{date(movement.occurred_on)} · {movement.account.name} · {movement.category?.name ?? "Bez kategorie"} · {movement.counterparty ?? movement.creator.user.name}</span></div><strong>{movement.direction === "income" ? "+" : "−"}{money(Number(movement.amount), movement.currency)}</strong></article>)}</div>}
+      {data.movements.length === 0 ? <p>Žádné finanční pohyby zatím nejsou evidovány.</p> : <div className="worklog-list">{data.movements.map(movement => <article className="worklog-row" key={movement.id}><div className="worklog-main"><strong>{movement.description || (movement.movement_kind === "opening" ? "Počáteční zůstatek" : "Finanční pohyb")}</strong><span>{date(movement.occurred_on)} · {movement.account.name} · {movement.category?.name ?? "Bez kategorie"} · {movement.counterparty ?? movement.creator.user.name}</span>{movement.movement_kind === "reversal" && <span>Storno důvod: {movement.reversal_reason}</span>}{canReverseMovements && movement.movement_kind === "transaction" && (movement.reversalMovements.length ? <span>Stornováno pohybem {movement.reversalMovements[0].id.slice(0,8)}</span> : (movement.paymentAllocations.length || movement.purchasePaymentAllocations.length) ? <span>Nejdříve je nutné zrušit přiřazení k dokladům.</span> : <form action={reverseFinancialMovement} className="worklog-form"><input type="hidden" name="movement_id" value={movement.id}/><label>Důvod storna<input name="reason" minLength={5} maxLength={1000} placeholder="Například duplicitně zadaná platba" required/></label><button type="submit">Stornovat pohyb</button></form>)}</div><strong>{movement.direction === "income" ? "+" : "−"}{money(Number(movement.amount), movement.currency)}</strong></article>)}</div>}
     </section>
   </main>;
 }
