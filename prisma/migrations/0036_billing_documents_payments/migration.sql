@@ -319,3 +319,136 @@ CREATE TRIGGER payment_allocations_change_audit BEFORE UPDATE OR DELETE ON payme
 
 -- History tables are append-only for the application role.
 REVOKE UPDATE,DELETE,TRUNCATE ON billing_document_change_log,payment_allocation_change_log FROM remeslo_app;
+
+
+-- Strengthen correction history: insertions are logged too, while posted money remains ledger-based.
+ALTER TABLE billing_document_items
+ ADD CONSTRAINT billing_document_items_total_consistency_chk CHECK(line_total=round(line_net+line_vat,2));
+ALTER TABLE billing_document_change_log DROP CONSTRAINT billing_document_change_log_operation_check;
+ALTER TABLE billing_document_change_log ADD CONSTRAINT billing_document_change_log_operation_check CHECK(operation IN ('INSERT','UPDATE','DELETE'));
+ALTER TABLE payment_allocation_change_log DROP CONSTRAINT payment_allocation_change_log_operation_check;
+ALTER TABLE payment_allocation_change_log ADD CONSTRAINT payment_allocation_change_log_operation_check CHECK(operation IN ('INSERT','UPDATE','DELETE'));
+
+CREATE OR REPLACE FUNCTION billing_record_document_change()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v_document uuid; v_company uuid; v_entity uuid; v_reason text; v_membership uuid; v_before jsonb; v_after jsonb;
+BEGIN
+ IF TG_OP='INSERT' THEN
+   v_company:=NEW.company_id;
+   IF TG_TABLE_NAME='billing_documents' THEN v_document:=NEW.id; v_entity:=NEW.id;
+   ELSE v_document:=NEW.document_id; v_entity:=NEW.id; END IF;
+   v_reason:=COALESCE(nullif(current_setting('app.change_reason',true),''),'Vytvoření záznamu');
+   v_before:='{}'::jsonb; v_after:=to_jsonb(NEW);
+ ELSE
+   v_company:=OLD.company_id;
+   IF TG_TABLE_NAME='billing_documents' THEN v_document:=OLD.id; v_entity:=OLD.id;
+   ELSE v_document:=OLD.document_id; v_entity:=OLD.id; END IF;
+   v_reason:=nullif(current_setting('app.change_reason',true),'');
+   IF v_reason IS NULL OR length(v_reason)<5 THEN
+     RAISE EXCEPTION 'A change reason of at least five characters is required.' USING ERRCODE='23514';
+   END IF;
+   v_before:=to_jsonb(OLD);
+   IF TG_OP='UPDATE' THEN v_after:=to_jsonb(NEW); ELSE v_after:=NULL; END IF;
+ END IF;
+ SELECT id INTO v_membership FROM memberships WHERE company_id=v_company AND user_id=app_user() AND status='active' LIMIT 1;
+ IF v_membership IS NULL THEN RAISE EXCEPTION 'Active company membership required for document changes.' USING ERRCODE='42501'; END IF;
+ INSERT INTO billing_document_change_log(company_id,document_id,entity_type,entity_id,operation,changed_by,reason,before_data,after_data)
+ VALUES(v_company,v_document,CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'document' ELSE 'item' END,
+        v_entity,TG_OP,v_membership,v_reason,v_before,v_after);
+ INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
+ VALUES(v_company,app_user(),'finance.billing_'||lower(TG_OP),
+        CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'billing_document' ELSE 'billing_document_item' END,
+        v_entity,jsonb_build_object('documentId',v_document,'reason',v_reason,'before',v_before,'after',v_after));
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+
+DROP TRIGGER billing_documents_change_audit ON billing_documents;
+CREATE TRIGGER billing_documents_change_audit BEFORE UPDATE OR DELETE ON billing_documents
+ FOR EACH ROW EXECUTE FUNCTION billing_record_document_change();
+CREATE TRIGGER billing_documents_insert_audit AFTER INSERT ON billing_documents
+ FOR EACH ROW EXECUTE FUNCTION billing_record_document_change();
+DROP TRIGGER billing_document_items_change_audit ON billing_document_items;
+CREATE TRIGGER billing_document_items_change_audit BEFORE INSERT OR UPDATE OR DELETE ON billing_document_items
+ FOR EACH ROW EXECUTE FUNCTION billing_record_document_change();
+
+CREATE FUNCTION guard_billing_document_update()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v_paid numeric(14,2); v_advance numeric(14,2); v_items record;
+BEGIN
+ IF ROW(NEW.id,NEW.company_id,NEW.customer_id,NEW.document_type,NEW.currency,NEW.created_by,NEW.created_at)
+    IS DISTINCT FROM ROW(OLD.id,OLD.company_id,OLD.customer_id,OLD.document_type,OLD.currency,OLD.created_by,OLD.created_at) THEN
+   RAISE EXCEPTION 'Billing document identity fields cannot be changed; create a correcting document.' USING ERRCODE='55000';
+ END IF;
+ SELECT COALESCE(sum(amount),0) INTO v_paid FROM payment_allocations
+  WHERE company_id=NEW.company_id AND document_id=NEW.id;
+ SELECT COALESCE(sum(amount),0) INTO v_advance FROM advance_applications
+  WHERE company_id=NEW.company_id AND final_document_id=NEW.id;
+ IF NEW.total<v_paid+v_advance THEN
+   RAISE EXCEPTION 'Document total cannot be reduced below its linked payments and advance deductions.' USING ERRCODE='23514';
+ END IF;
+ IF ROW(NEW.subtotal,NEW.vat_total,NEW.total) IS DISTINCT FROM ROW(OLD.subtotal,OLD.vat_total,OLD.total) THEN
+   SELECT COALESCE(sum(line_net),0)::numeric(14,2) AS subtotal,
+          COALESCE(sum(line_vat),0)::numeric(14,2) AS vat_total,
+          COALESCE(sum(line_total),0)::numeric(14,2) AS total
+     INTO v_items FROM billing_document_items WHERE company_id=NEW.company_id AND document_id=NEW.id;
+   IF ROW(NEW.subtotal,NEW.vat_total,NEW.total) IS DISTINCT FROM ROW(v_items.subtotal,v_items.vat_total,v_items.total) THEN
+     RAISE EXCEPTION 'Document totals must match the document items.' USING ERRCODE='23514';
+   END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER billing_documents_update_guard BEFORE UPDATE ON billing_documents
+ FOR EACH ROW EXECUTE FUNCTION guard_billing_document_update();
+
+CREATE OR REPLACE FUNCTION billing_advance_application_audit()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v_membership uuid; v_reason text; v_company uuid; v_id uuid; v_before jsonb; v_after jsonb;
+BEGIN
+ IF TG_OP='INSERT' THEN
+   v_company:=NEW.company_id; v_id:=NEW.id; v_before:='{}'::jsonb; v_after:=to_jsonb(NEW);
+   v_reason:=COALESCE(nullif(current_setting('app.change_reason',true),''),'Započtení zálohy');
+ ELSE
+   v_company:=OLD.company_id; v_id:=OLD.id; v_before:=to_jsonb(OLD);
+   v_after:=CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END;
+   v_reason:=nullif(current_setting('app.change_reason',true),'');
+   IF v_reason IS NULL OR length(v_reason)<5 THEN RAISE EXCEPTION 'Change reason required.' USING ERRCODE='23514'; END IF;
+ END IF;
+ SELECT id INTO v_membership FROM memberships WHERE company_id=v_company AND user_id=app_user() AND status='active' LIMIT 1;
+ IF v_membership IS NULL THEN RAISE EXCEPTION 'Active company membership required.' USING ERRCODE='42501'; END IF;
+ INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
+ VALUES(v_company,app_user(),'finance.advance_application_'||lower(TG_OP),'advance_application',v_id,
+  jsonb_build_object('reason',v_reason,'before',v_before,'after',v_after));
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER advance_applications_change_audit ON advance_applications;
+CREATE TRIGGER advance_applications_change_audit BEFORE INSERT OR UPDATE OR DELETE ON advance_applications
+ FOR EACH ROW EXECUTE FUNCTION billing_advance_application_audit();
+
+CREATE OR REPLACE FUNCTION billing_payment_allocation_audit()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v_reason text; v_membership uuid; v_company uuid; v_id uuid; v_before jsonb; v_after jsonb;
+BEGIN
+ IF TG_OP='INSERT' THEN
+  v_company:=NEW.company_id; v_id:=NEW.id; v_before:='{}'::jsonb; v_after:=to_jsonb(NEW);
+  v_reason:=COALESCE(nullif(current_setting('app.change_reason',true),''),'Přiřazení platby');
+ ELSE
+  v_company:=OLD.company_id; v_id:=OLD.id; v_before:=to_jsonb(OLD);
+  v_after:=CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END;
+  v_reason:=nullif(current_setting('app.change_reason',true),'');
+  IF v_reason IS NULL OR length(v_reason)<5 THEN RAISE EXCEPTION 'Change reason required.' USING ERRCODE='23514'; END IF;
+ END IF;
+ SELECT id INTO v_membership FROM memberships WHERE company_id=v_company AND user_id=app_user() AND status='active' LIMIT 1;
+ IF v_membership IS NULL THEN RAISE EXCEPTION 'Active company membership required.' USING ERRCODE='42501'; END IF;
+ INSERT INTO payment_allocation_change_log(company_id,allocation_id,operation,changed_by,reason,before_data,after_data)
+ VALUES(v_company,v_id,TG_OP,v_membership,v_reason,v_before,v_after);
+ INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
+ VALUES(v_company,app_user(),'finance.payment_allocation_'||lower(TG_OP),'payment_allocation',v_id,
+  jsonb_build_object('reason',v_reason,'before',v_before,'after',v_after));
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER payment_allocations_change_audit ON payment_allocations;
+CREATE TRIGGER payment_allocations_change_audit BEFORE INSERT OR UPDATE OR DELETE ON payment_allocations
+ FOR EACH ROW EXECUTE FUNCTION billing_payment_allocation_audit();
