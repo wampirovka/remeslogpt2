@@ -48,12 +48,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       </form></>}
     </section>
     <section className="panel"><h2>Kategorie příjmů a výdajů</h2>
-      {data.categories.length === 0 ? <p>Zatím nejsou vytvořené žádné kategorie.</p> : <div className="worklog-list">{data.categories.map(category => <article className="worklog-row" key={category.id}><div className="worklog-main"><strong>{category.name}</strong><span>{category.direction === "income" ? "Příjem" : "Výdaj"} · {category.code} · {category.tax_deductible ? "daňově uznatelná" : "bez daňového označení"}</span></div></article>)}</div>}
+      {data.categories.length === 0 ? <p>Zatím nejsou vytvořené žádné kategorie.</p> : <div className="worklog-list">{data.categories.map(category => <article className="worklog-row" key={category.id}><div className="worklog-main"><strong>{category.name}</strong><span>{category.direction === "income" ? "Příjem" : "Výdaj"} · {category.code} · {category.tax_treatment === "deductible" ? "daňově uznatelná" : category.tax_treatment === "non_deductible" ? "daňově neuznatelná" : "daňové zařazení neurčeno"}</span></div></article>)}</div>}
       {canManageCategories && <><h3>Přidat kategorii</h3><form action={createFinanceCategory} className="worklog-form">
         <label>Směr<select name="direction"><option value="income">Příjem</option><option value="expense">Výdaj</option></select></label>
         <label>Název<input name="name" required maxLength={120} /></label>
         <label>Interní kód<input name="code" required maxLength={40} placeholder="material" /></label>
-        <label>Daňová uznatelnost<select name="tax_deductible"><option value="no">Neurčeno / neuznatelné</option><option value="yes">Daňově uznatelné</option></select></label>
+        <label>Daňové zařazení<select name="tax_treatment"><option value="unknown">Zatím neurčeno</option><option value="deductible">Daňově uznatelné</option><option value="non_deductible">Daňově neuznatelné</option></select></label>
         <button type="submit">Přidat kategorii</button>
       </form></>}
     </section>
