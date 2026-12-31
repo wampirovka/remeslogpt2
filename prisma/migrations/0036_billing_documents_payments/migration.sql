@@ -175,8 +175,8 @@ BEGIN
  INSERT INTO billing_document_change_log(company_id,document_id,entity_type,entity_id,operation,changed_by,reason,before_data,after_data)
  VALUES(v_company,v_document,CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'document' ELSE 'item' END,OLD.id,
         TG_OP,v_membership,v_reason,v_before,v_after);
- INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
- VALUES(v_company,app_user(),'finance.billing_'||lower(TG_OP),CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'billing_document' ELSE 'billing_document_item' END,
+ INSERT INTO audit_logs(id,company_id,user_id,action,entity,entity_id,data)
+ VALUES(gen_random_uuid(),v_company,app_user(),'finance.billing_'||lower(TG_OP),CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'billing_document' ELSE 'billing_document_item' END,
         OLD.id,jsonb_build_object('documentId',v_document,'reason',v_reason,'before',v_before,'after',v_after));
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
@@ -288,8 +288,8 @@ BEGIN
  END IF;
  SELECT id INTO v_membership FROM memberships WHERE company_id=OLD.company_id AND user_id=app_user() AND status='active' LIMIT 1;
  IF TG_OP IN ('UPDATE','DELETE') THEN
-   INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
-   VALUES(OLD.company_id,app_user(),'finance.advance_application_'||lower(TG_OP),'advance_application',OLD.id,
+   INSERT INTO audit_logs(id,company_id,user_id,action,entity,entity_id,data)
+   VALUES(gen_random_uuid(),OLD.company_id,app_user(),'finance.advance_application_'||lower(TG_OP),'advance_application',OLD.id,
     jsonb_build_object('reason',v_reason,'before',to_jsonb(OLD),'after',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END));
  END IF;
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
@@ -308,8 +308,8 @@ BEGIN
   SELECT id INTO v_membership FROM memberships WHERE company_id=OLD.company_id AND user_id=app_user() AND status='active' LIMIT 1;
   INSERT INTO payment_allocation_change_log(company_id,allocation_id,operation,changed_by,reason,before_data,after_data)
   VALUES(OLD.company_id,OLD.id,TG_OP,v_membership,v_reason,to_jsonb(OLD),CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END);
-  INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
-  VALUES(OLD.company_id,app_user(),'finance.payment_allocation_'||lower(TG_OP),'payment_allocation',OLD.id,
+  INSERT INTO audit_logs(id,company_id,user_id,action,entity,entity_id,data)
+  VALUES(gen_random_uuid(),OLD.company_id,app_user(),'finance.payment_allocation_'||lower(TG_OP),'payment_allocation',OLD.id,
    jsonb_build_object('reason',v_reason,'before',to_jsonb(OLD),'after',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END));
  END IF;
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
@@ -356,8 +356,8 @@ BEGIN
  INSERT INTO billing_document_change_log(company_id,document_id,entity_type,entity_id,operation,changed_by,reason,before_data,after_data)
  VALUES(v_company,v_document,CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'document' ELSE 'item' END,
         v_entity,TG_OP,v_membership,v_reason,v_before,v_after);
- INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
- VALUES(v_company,app_user(),'finance.billing_'||lower(TG_OP),
+ INSERT INTO audit_logs(id,company_id,user_id,action,entity,entity_id,data)
+ VALUES(gen_random_uuid(),v_company,app_user(),'finance.billing_'||lower(TG_OP),
         CASE WHEN TG_TABLE_NAME='billing_documents' THEN 'billing_document' ELSE 'billing_document_item' END,
         v_entity,jsonb_build_object('documentId',v_document,'reason',v_reason,'before',v_before,'after',v_after));
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
@@ -417,8 +417,8 @@ BEGIN
  END IF;
  SELECT id INTO v_membership FROM memberships WHERE company_id=v_company AND user_id=app_user() AND status='active' LIMIT 1;
  IF v_membership IS NULL THEN RAISE EXCEPTION 'Active company membership required.' USING ERRCODE='42501'; END IF;
- INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
- VALUES(v_company,app_user(),'finance.advance_application_'||lower(TG_OP),'advance_application',v_id,
+ INSERT INTO audit_logs(id,company_id,user_id,action,entity,entity_id,data)
+ VALUES(gen_random_uuid(),v_company,app_user(),'finance.advance_application_'||lower(TG_OP),'advance_application',v_id,
   jsonb_build_object('reason',v_reason,'before',v_before,'after',v_after));
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
@@ -444,8 +444,8 @@ BEGIN
  IF v_membership IS NULL THEN RAISE EXCEPTION 'Active company membership required.' USING ERRCODE='42501'; END IF;
  INSERT INTO payment_allocation_change_log(company_id,allocation_id,operation,changed_by,reason,before_data,after_data)
  VALUES(v_company,v_id,TG_OP,v_membership,v_reason,v_before,v_after);
- INSERT INTO audit_logs(company_id,user_id,action,entity,entity_id,data)
- VALUES(v_company,app_user(),'finance.payment_allocation_'||lower(TG_OP),'payment_allocation',v_id,
+ INSERT INTO audit_logs(id,company_id,user_id,action,entity,entity_id,data)
+ VALUES(gen_random_uuid(),v_company,app_user(),'finance.payment_allocation_'||lower(TG_OP),'payment_allocation',v_id,
   jsonb_build_object('reason',v_reason,'before',v_before,'after',v_after));
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
