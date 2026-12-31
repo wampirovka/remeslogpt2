@@ -283,9 +283,12 @@ BEGIN
 END $$;
 ROLLBACK;
 
+DO $$
+BEGIN
   IF NOT has_table_privilege('remeslo_web','financial_movements','SELECT')
      OR NOT has_table_privilege('remeslo_web','financial_movements','INSERT')
      OR has_table_privilege('remeslo_web','financial_movements','UPDATE')
      OR has_table_privilege('remeslo_web','financial_movements','DELETE') THEN
     RAISE EXCEPTION 'Financial movements must be readable/appendable but immutable';
   END IF;
+END $$;
