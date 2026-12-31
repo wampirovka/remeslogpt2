@@ -127,7 +127,7 @@ export async function issueBillingDocument(form:FormData){
 }
 
 export async function applyAdvanceToFinalInvoice(form:FormData){
- const c=await requirePermission("finance.documents.manage"),finalId=String(formData.get("final_document_id")??""),advanceId=String(formData.get("advance_document_id")??""),value=amount(String(formData.get("amount")??"")),why=String(formData.get("reason")??"").trim();
+ const c=await requirePermission("finance.documents.manage"),finalId=String(form.get("final_document_id")??""),advanceId=String(form.get("advance_document_id")??""),value=amount(String(form.get("amount")??"")),why=String(form.get("reason")??"").trim();
  if(!UUID.test(finalId)||!UUID.test(advanceId)||why.length>500)throw new Error("Zkontrolujte vybranou zálohu a částku.");
  const id=randomUUID();
  await withContext(c.user.id,c.membership.company_id,async tx=>{
