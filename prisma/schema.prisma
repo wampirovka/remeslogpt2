@@ -124,7 +124,6 @@ model Company {
   financeAccounts FinanceAccount[]
   financeCategories FinanceCategory[]
   financialMovements FinancialMovement[]
-  purchasePaymentAllocations PurchasePaymentAllocation[]
   purchasePaymentAllocationChanges PurchasePaymentAllocationChange[]
 
   @@map("companies")
@@ -217,6 +216,7 @@ model Membership {
   financeAccountsCreated FinanceAccount[] @relation("FinanceAccountCreator")
   financeCategoriesCreated FinanceCategory[] @relation("FinanceCategoryCreator")
   financialMovementsCreated FinancialMovement[] @relation("FinancialMovementCreator")
+  purchasePaymentAllocationsCreated PurchasePaymentAllocation[] @relation("PurchasePaymentAllocationCreator")
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
