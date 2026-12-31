@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "../../lib/session";
 import { withContext } from "../../lib/db";
-import { createFinanceAccount, createFinanceCategory, createFinancialMovement, reverseFinancialMovement } from "./actions";
+import { createFinanceAccount, createFinanceCategory, createFinancialMovement, reverseFinancialMovement, correctCashVoucher } from "./actions";
 
 export const dynamic = "force-dynamic";
 const money = (value: number, currency: string) => new Intl.NumberFormat("cs-CZ", { style: "currency", currency }).format(value);
@@ -15,15 +15,18 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const canManageCategories = context.permissions.has("*") || context.permissions.has("finance.categories.manage");
   const canCreateMovements = context.permissions.has("*") || context.permissions.has("finance.movements.create");
   const canReverseMovements = context.permissions.has("*") || context.permissions.has("finance.movements.reverse");
+  const canViewVouchers = context.permissions.has("*") || context.permissions.has("finance.vouchers.view");
+  const canManageVouchers = context.permissions.has("*") || context.permissions.has("finance.vouchers.manage");
   const data = await withContext(context.user.id, context.membership.company_id, async (tx) => {
-    const [accounts, categories, movements, invoicePaymentMovementIds] = await Promise.all([
+    const [accounts, categories, movements, invoicePaymentMovementIds, cashVouchers] = await Promise.all([
       tx.financeAccount.findMany({ where: { company_id: context.membership.company_id }, orderBy: [{ is_active: "desc" }, { account_type: "asc" }, { name: "asc" }] }),
       tx.financeCategory.findMany({ where: { company_id: context.membership.company_id, is_active: true }, orderBy: [{ direction: "asc" }, { name: "asc" }] }),
       tx.financialMovement.findMany({ where: { company_id: context.membership.company_id }, include: { account: true, category: true, creator: { include: { user: true } }, reversalMovements: true, purchasePaymentAllocations: true }, orderBy: [{ occurred_on: "desc" }, { created_at: "desc" }], take: 50 }),
       tx.$queryRaw<Array<{ movement_id: string }>>`SELECT movement_id FROM payment_allocations WHERE company_id = ${context.membership.company_id}::uuid`,
+      canViewVouchers ? tx.cashVoucher.findMany({ where: { company_id: context.membership.company_id }, include: { movement: { include: { account: true } }, reversesVoucher: true }, orderBy: [{ issued_on: "desc" }, { created_at: "desc" }], take: 100 }) : Promise.resolve([]),
     ]);
     const balances = await tx.financialMovement.groupBy({ by: ["account_id", "direction"], where: { company_id: context.membership.company_id }, _sum: { amount: true } });
-    return { accounts, categories, movements, balances, invoicePaymentMovementIds };
+    return { accounts, categories, movements, balances, invoicePaymentMovementIds, cashVouchers };
   });
   const allocatedMovementIds = new Set(data.invoicePaymentMovementIds.map((row) => row.movement_id));
   const accountBalances = new Map<string, number>();
@@ -37,6 +40,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     {params.category === "created" && <p role="status">Kategorie byla vytvořena.</p>}
     {params.movement === "created" && <p role="status">Finanční pohyb byl zaevidován.</p>}
     {params.movement === "reversed" && <p role="status">Pohyb byl stornován. Původní záznam zůstal zachovaný.</p>}
+    {params.voucher === "corrected" && <p role="status">Pokladní doklad byl opraven a změna zaznamenána.</p>}
     <section className="panel"><h2>Účty a pokladny</h2>
       {data.accounts.length === 0 ? <p>Zatím není založen žádný bankovní účet ani pokladna.</p> : <div className="worklog-list">{data.accounts.map(account => <article className="worklog-row" key={account.id}><div className="worklog-main"><strong>{account.name}</strong><span>{account.account_type === "bank" ? "Bankovní účet" : "Pokladna"} · {account.currency}{account.bank_account_number ? " · " + account.bank_account_number + (account.bank_code ? "/" + account.bank_code : "") : ""}{account.iban ? " · " + account.iban : ""}{!account.is_active ? " · neaktivní" : ""}</span></div><strong>{money(accountBalances.get(account.id) ?? 0, account.currency)}</strong></article>)}</div>}
       {canManageAccounts && <><h3>Přidat účet nebo pokladnu</h3><form action={createFinanceAccount} className="worklog-form">
@@ -52,6 +56,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <button type="submit">Založit účet</button>
       </form></>}
     </section>
+    {canViewVouchers && <section className="panel"><h2>Pokladní doklady</h2><p>Příjmové a výdajové pokladní doklady se vytvářejí automaticky při zaevidování hotovostního pohybu. Bankovní pohyby ani počáteční zůstatky doklad nevytvářejí.</p>
+      {data.cashVouchers.length === 0 ? <p>Zatím nejsou vystavené žádné pokladní doklady.</p> : <div className="worklog-list">{data.cashVouchers.map(voucher => <article className="worklog-row" key={voucher.id}><div className="worklog-main"><strong>{voucher.voucher_number} · {voucher.voucher_type === "receipt" ? "Příjmový pokladní doklad" : "Výdajový pokladní doklad"}</strong><span>{date(voucher.issued_on)} · {voucher.movement.account.name} · {voucher.counterparty || "Bez protistrany"}</span><span>{voucher.purpose || "Bez účelu"}{voucher.reversesVoucher ? " · Storno dokladu " + voucher.reversesVoucher.voucher_number : ""}</span><Link href={"/finance/cash-vouchers/" + voucher.id}>Zobrazit a vytisknout</Link>
+        {canManageVouchers && <details><summary>Opravit textové údaje</summary><form action={correctCashVoucher} className="worklog-form"><input type="hidden" name="voucher_id" value={voucher.id}/><label>Protistrana<input name="counterparty" defaultValue={voucher.counterparty ?? ""} maxLength={200}/></label><label>Účel platby<input name="purpose" defaultValue={voucher.purpose ?? ""} maxLength={500}/></label><label>Důvod opravy<input name="reason" required minLength={5} maxLength={1000}/></label><button type="submit">Uložit opravu</button></form></details>}</div><strong>{money(Number(voucher.amount),voucher.currency)}</strong></article>)}</div>}
+    </section>}
     <section className="panel"><h2>Kategorie příjmů a výdajů</h2>
       {data.categories.length === 0 ? <p>Zatím nejsou vytvořené žádné kategorie.</p> : <div className="worklog-list">{data.categories.map(category => <article className="worklog-row" key={category.id}><div className="worklog-main"><strong>{category.name}</strong><span>{category.direction === "income" ? "Příjem" : "Výdaj"} · {category.code} · {category.tax_treatment === "deductible" ? "daňově uznatelná" : category.tax_treatment === "non_deductible" ? "daňově neuznatelná" : "daňové zařazení neurčeno"}</span></div></article>)}</div>}
       {canManageCategories && <><h3>Přidat kategorii</h3><form action={createFinanceCategory} className="worklog-form">
