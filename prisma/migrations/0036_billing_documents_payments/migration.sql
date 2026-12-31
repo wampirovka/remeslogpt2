@@ -592,3 +592,26 @@ BEGIN
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
 END $$;
+
+CREATE FUNCTION prevent_voided_billing_document_edits()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v_status "BillingDocumentStatus"; v_doc uuid; v_company uuid;
+BEGIN
+ IF TG_OP='UPDATE' OR TG_OP='DELETE' THEN
+  v_doc:=OLD.id; v_company:=OLD.company_id;
+ ELSE
+  v_doc:=NEW.document_id; v_company:=NEW.company_id;
+ END IF;
+ IF TG_TABLE_NAME='billing_document_items' THEN
+  SELECT status INTO v_status FROM billing_documents WHERE company_id=v_company AND id=v_doc FOR UPDATE;
+  IF NOT FOUND OR v_status='voided' THEN RAISE EXCEPTION 'Voided or missing billing documents cannot be edited.' USING ERRCODE='55000'; END IF;
+ ELSE
+  IF OLD.status='voided' THEN RAISE EXCEPTION 'Voided billing documents cannot be edited.' USING ERRCODE='55000'; END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER billing_documents_voided_guard BEFORE UPDATE ON billing_documents
+ FOR EACH ROW EXECUTE FUNCTION prevent_voided_billing_document_edits();
+CREATE TRIGGER billing_document_items_voided_guard BEFORE INSERT OR UPDATE OR DELETE ON billing_document_items
+ FOR EACH ROW EXECUTE FUNCTION prevent_voided_billing_document_edits();
