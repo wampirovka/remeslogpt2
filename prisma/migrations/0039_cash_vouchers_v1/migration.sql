@@ -1,6 +1,11 @@
 -- Cash vouchers V1: every cash transaction gets exactly one numbered receipt/payment voucher.
 CREATE TYPE "CashVoucherType" AS ENUM ('receipt','payment');
 
+INSERT INTO permissions(code,description) VALUES
+ ('finance.vouchers.view','Zobrazit pokladní doklady'),
+ ('finance.vouchers.manage','Opravovat údaje pokladních dokladů')
+ON CONFLICT(code) DO NOTHING;
+
 CREATE TABLE cash_voucher_sequences (
  company_id uuid NOT NULL REFERENCES companies(id) ON DELETE RESTRICT,
  voucher_type "CashVoucherType" NOT NULL,
