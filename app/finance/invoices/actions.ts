@@ -113,7 +113,7 @@ export async function issueBillingDocument(form:FormData){
   const docs=await tx.$queryRaw<Array<{document_type:string;status:string;issue_date:Date;total:string}>>`SELECT document_type,status,issue_date,total::text FROM billing_documents WHERE company_id=${c.membership.company_id}::uuid AND id=${id}::uuid`;
   const d=docs[0];if(!d||d.status!=="draft")throw new Error("Vystavit lze pouze koncept.");
   if(Number(d.total)<=0)throw new Error("Doklad musí obsahovat položky s nenulovou částkou.");
-  const year=Number(new Intl.DateTimeFormat("en",{timeZone:"Europe/Prague",year:"numeric"}).format(new Date()));
+  const year=new Date(d.issue_date).getUTCFullYear();
   const prefix=({advance_request:"ZAL",invoice:"FAK",final_invoice:"KON",credit_note:"DOB",advance_tax_document:"DDZ"} as Record<string,string>)[d.document_type]??"DOK";
   const seq=await tx.$queryRaw<Array<{next_value:number}>>`INSERT INTO number_sequences(company_id,key,year,next_value) VALUES(${c.membership.company_id}::uuid,${"billing_"+d.document_type},${year},1)
    ON CONFLICT(company_id,key,year) DO UPDATE SET next_value=number_sequences.next_value+1 RETURNING next_value`;
