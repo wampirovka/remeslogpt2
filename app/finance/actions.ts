@@ -68,17 +68,18 @@ export async function createFinanceCategory(formData: FormData) {
   const direction = String(formData.get("direction") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const code = String(formData.get("code") ?? "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-  const taxDeductible = String(formData.get("tax_deductible") ?? "") === "yes";
+  const taxTreatment = String(formData.get("tax_treatment") ?? "unknown");
   if (!["income", "expense"].includes(direction)) throw new Error("Vyberte směr kategorie.");
+  if (!["unknown", "deductible", "non_deductible"].includes(taxTreatment)) throw new Error("Vyberte platné daňové zařazení.");
   if (name.length < 2 || name.length > 120 || code.length < 2 || code.length > 40) throw new Error("Zadejte platný název a kód kategorie.");
   const id = randomUUID();
   await withContext(context.user.id, context.membership.company_id, async (tx) => {
     await tx.financeCategory.create({ data: { id, company_id: context.membership.company_id,
-      direction: direction as "income" | "expense", code, name, tax_deductible: taxDeductible,
+      direction: direction as "income" | "expense", code, name, tax_treatment: taxTreatment as "unknown" | "deductible" | "non_deductible",
       created_by: context.membership.id }});
     await recordAuditEvent(tx, { companyId: context.membership.company_id, userId: context.user.id,
       action: "finance.category_created", entity: "finance_category", entityId: id,
-      data: { direction, code, name, taxDeductible } });
+      data: { direction, code, name, taxTreatment } });
   });
   revalidatePath("/finance");
   redirect("/finance?category=created");
