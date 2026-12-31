@@ -524,3 +524,71 @@ BEGIN
 END $$;
 CREATE TRIGGER financial_movement_allocation_guard BEFORE INSERT ON financial_movements
  FOR EACH ROW EXECUTE FUNCTION prevent_reversal_of_allocated_payment();
+
+CREATE FUNCTION guard_payment_allocation_link_identity()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF ROW(NEW.id,NEW.company_id,NEW.movement_id,NEW.document_id,NEW.created_by,NEW.created_at)
+    IS DISTINCT FROM ROW(OLD.id,OLD.company_id,OLD.movement_id,OLD.document_id,OLD.created_by,OLD.created_at) THEN
+   RAISE EXCEPTION 'Payment allocation links are corrected by removing and recreating the allocation.' USING ERRCODE='55000';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER payment_allocations_link_identity_guard BEFORE UPDATE ON payment_allocations
+ FOR EACH ROW EXECUTE FUNCTION guard_payment_allocation_link_identity();
+
+CREATE FUNCTION guard_advance_application_link_identity()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF ROW(NEW.id,NEW.company_id,NEW.final_document_id,NEW.advance_document_id,NEW.created_by,NEW.created_at)
+    IS DISTINCT FROM ROW(OLD.id,OLD.company_id,OLD.final_document_id,OLD.advance_document_id,OLD.created_by,OLD.created_at) THEN
+   RAISE EXCEPTION 'Advance application links are corrected by removing and recreating the application.' USING ERRCODE='55000';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER advance_applications_link_identity_guard BEFORE UPDATE ON advance_applications
+ FOR EACH ROW EXECUTE FUNCTION guard_advance_application_link_identity();
+
+CREATE OR REPLACE FUNCTION guard_payment_allocation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ v_doc billing_documents%ROWTYPE; v_move financial_movements%ROWTYPE;
+ v_allocated numeric(14,2); v_applied numeric(14,2);
+ v_doc_id uuid; v_company uuid; v_amount numeric(14,2);
+BEGIN
+ v_company:=CASE WHEN TG_OP='DELETE' THEN OLD.company_id ELSE NEW.company_id END;
+ v_doc_id:=CASE WHEN TG_OP='DELETE' THEN OLD.document_id ELSE NEW.document_id END;
+ v_amount:=CASE WHEN TG_OP='DELETE' THEN 0 ELSE NEW.amount END;
+ SELECT * INTO v_doc FROM billing_documents WHERE company_id=v_company AND id=v_doc_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Billing document not found.' USING ERRCODE='23514'; END IF;
+ IF TG_OP<>'DELETE' THEN
+  SELECT * INTO v_move FROM financial_movements WHERE company_id=NEW.company_id AND id=NEW.movement_id FOR UPDATE;
+  IF NOT FOUND OR v_doc.status<>'issued' OR v_move.movement_kind<>'transaction' OR v_move.direction<>'income'
+     OR v_move.currency<>v_doc.currency OR v_doc.document_type NOT IN ('advance_request','invoice','final_invoice')
+     OR EXISTS(SELECT 1 FROM financial_movements r WHERE r.company_id=NEW.company_id AND r.reverses_movement_id=NEW.movement_id) THEN
+    RAISE EXCEPTION 'An issued receivable and unreversed matching income movement are required.' USING ERRCODE='23514';
+  END IF;
+  SELECT COALESCE(sum(amount),0) INTO v_allocated FROM payment_allocations
+   WHERE company_id=NEW.company_id AND movement_id=NEW.movement_id AND id<>NEW.id;
+  IF v_allocated+NEW.amount>v_move.amount THEN
+    RAISE EXCEPTION 'Payment allocation exceeds the source movement.' USING ERRCODE='23514';
+  END IF;
+ END IF;
+ SELECT COALESCE(sum(amount),0) INTO v_allocated FROM payment_allocations
+  WHERE company_id=v_company AND document_id=v_doc_id
+    AND id<>CASE WHEN TG_OP='DELETE' THEN OLD.id ELSE NEW.id END;
+ SELECT COALESCE(sum(amount),0) INTO v_applied FROM advance_applications
+  WHERE company_id=v_company AND final_document_id=v_doc_id;
+ IF v_allocated+v_applied+v_amount>v_doc.total THEN
+   RAISE EXCEPTION 'Payment allocation exceeds the document open amount.' USING ERRCODE='23514';
+ END IF;
+ IF v_doc.document_type='advance_request' THEN
+  SELECT COALESCE(sum(amount),0) INTO v_applied FROM advance_applications
+   WHERE company_id=v_company AND advance_document_id=v_doc_id;
+  IF v_allocated+v_amount<v_applied THEN
+   RAISE EXCEPTION 'A received advance cannot be reduced below the amount already deducted from final invoices.' USING ERRCODE='23514';
+  END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
