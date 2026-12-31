@@ -34,6 +34,8 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.purchase_payments.view')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.purchase_payments.manage')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.movements.reverse')
+      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.vouchers.view')
+      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.vouchers.manage')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.payments.allocate')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.tax_export') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
@@ -99,7 +101,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items','offer_decisions','portal_job_messages','finance_accounts','finance_categories','financial_movements','billing_documents','billing_document_items','payment_allocations','advance_applications','billing_document_change_log','payment_allocation_change_log','purchase_payment_allocations','purchase_payment_allocation_changes']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items','offer_decisions','portal_job_messages','finance_accounts','finance_categories','financial_movements','cash_voucher_sequences','cash_vouchers','cash_voucher_change_log','billing_documents','billing_document_items','payment_allocations','advance_applications','billing_document_change_log','payment_allocation_change_log','purchase_payment_allocations','purchase_payment_allocation_changes']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
