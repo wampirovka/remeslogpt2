@@ -28,7 +28,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     accountBalances.set(balance.account_id, (accountBalances.get(balance.account_id) ?? 0) + value);
   }
   return <main className="page-shell">
-    <header className="page-header"><div><div className="eyebrow">FIRMA · FINANCE</div><h1>Finance</h1><p>Skutečné pohyby na bankovních účtech a pokladnách. Faktury a daňová evidence přibudou jako samostatná vrstva.</p></div><Link href="/">Zpět na přehled</Link></header>
+    <header className="page-header"><div><div className="eyebrow">FIRMA · FINANCE</div><h1>Finance</h1><p>Bankovní a pokladní pohyby, fakturace a peněžní daňová evidence.</p><nav style={{display:"flex",gap:12,flexWrap:"wrap"}}><Link href="/finance/invoices">Fakturace a zálohy</Link><Link href="/">Zpět na přehled</Link></nav></div></header>
     {params.account === "created" && <p role="status">Účet nebo pokladna byla založena.</p>}
     {params.category === "created" && <p role="status">Kategorie byla vytvořena.</p>}
     {params.movement === "created" && <p role="status">Finanční pohyb byl zaevidován.</p>}
@@ -70,6 +70,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <button type="submit">Zaevidovat pohyb</button>
       </form>}
     </section>}
+    {(context.permissions.has("*") || context.permissions.has("finance.tax_export")) && <section className="panel"><h2>Daňová evidence · export</h2><p>Export zahrnuje skutečné bankovní a pokladní pohyby podle data úhrady. Vystavená faktura bez platby se jako příjem nezapočítá.</p><form action="/finance/tax-export" method="get" className="worklog-form"><label>Od<input type="date" name="from" required defaultValue={new Date(new Date().getFullYear(),0,1).toISOString().slice(0,10)}/></label><label>Do<input type="date" name="to" required defaultValue={new Date().toISOString().slice(0,10)}/></label><button type="submit">Stáhnout CSV pro daňovou evidenci</button></form></section>}
     <section className="panel"><h2>Poslední pohyby</h2>
       {data.movements.length === 0 ? <p>Žádné finanční pohyby zatím nejsou evidovány.</p> : <div className="worklog-list">{data.movements.map(movement => <article className="worklog-row" key={movement.id}><div className="worklog-main"><strong>{movement.description || (movement.movement_kind === "opening" ? "Počáteční zůstatek" : "Finanční pohyb")}</strong><span>{date(movement.occurred_on)} · {movement.account.name} · {movement.category?.name ?? "Bez kategorie"} · {movement.counterparty ?? movement.creator.user.name}</span></div><strong>{movement.direction === "income" ? "+" : "−"}{money(Number(movement.amount), movement.currency)}</strong></article>)}</div>}
     </section>
