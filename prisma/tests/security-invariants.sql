@@ -166,6 +166,17 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'offer_decisions', 'DELETE') THEN
     RAISE EXCEPTION 'Offer decisions must remain read-only through direct table access';
   END IF;
+  IF NOT has_table_privilege('remeslo_web', 'cash_vouchers', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'cash_vouchers', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'cash_vouchers', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'cash_vouchers', 'DELETE')
+     OR NOT has_table_privilege('remeslo_web', 'cash_voucher_change_log', 'SELECT')
+     OR has_table_privilege('remeslo_web', 'cash_voucher_change_log', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'cash_voucher_sequences', 'SELECT')
+     OR has_table_privilege('remeslo_web', 'cash_voucher_sequences', 'UPDATE') THEN
+    RAISE EXCEPTION 'Cash vouchers must be trigger-created, reason-correctable and not directly insertable/deletable';
+  END IF;
+
   IF NOT has_table_privilege('remeslo_web', 'portal_job_messages', 'SELECT')
      OR NOT has_table_privilege('remeslo_web', 'portal_job_messages', 'INSERT')
      OR has_table_privilege('remeslo_web', 'portal_job_messages', 'UPDATE')
