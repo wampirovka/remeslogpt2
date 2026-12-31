@@ -128,3 +128,17 @@ END $$;
 CREATE TRIGGER financial_movement_supplier_payment_guard
  BEFORE INSERT ON financial_movements
  FOR EACH ROW EXECUTE FUNCTION prevent_reversal_of_allocated_supplier_payment();
+
+CREATE FUNCTION prevent_supplier_payment_relink()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.id<>OLD.id OR NEW.company_id<>OLD.company_id
+    OR NEW.purchase_document_id<>OLD.purchase_document_id OR NEW.movement_id<>OLD.movement_id
+    OR NEW.created_by<>OLD.created_by OR NEW.created_at<>OLD.created_at THEN
+  RAISE EXCEPTION 'A supplier payment allocation can only change its amount.' USING ERRCODE='55000';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER purchase_payment_allocation_identity_guard
+ BEFORE UPDATE ON purchase_payment_allocations
+ FOR EACH ROW EXECUTE FUNCTION prevent_supplier_payment_relink();
