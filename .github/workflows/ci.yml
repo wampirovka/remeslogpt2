@@ -85,6 +85,9 @@ jobs:
       - name: Verify finance ledger invariants
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/finance-ledger.sql
 
+      - name: Verify billing documents, advances and payments
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/tests/billing-documents-payments.sql
+
       - name: Validate Prisma schema
         run: npx prisma validate
 
