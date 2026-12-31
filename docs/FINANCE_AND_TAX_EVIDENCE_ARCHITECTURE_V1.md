@@ -127,7 +127,7 @@ Double-entry bookkeeping, payroll, bank-feed automation, automatic FX conversion
 
 ## Current implementation slice
 
-The first database and UI slice is implemented on branch architecture/database-v2:
+The following implementation slices are present on branch architecture/database-v2:
 - company-scoped bank/cash accounts with currency and bank identifiers;
 - optional opening balance represented as a ledger movement, not an editable account balance;
 - company-scoped income/expense categories with a three-state tax treatment (unknown, deductible, non-deductible); unknown is the default and no tax conclusion is inferred;
