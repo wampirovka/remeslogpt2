@@ -93,6 +93,11 @@ enum FinancialMovementKind {
   reversal
 }
 
+enum CashVoucherType {
+  receipt
+  payment
+}
+
 enum TakenAtSource {
   exif
   manual
@@ -124,6 +129,8 @@ model Company {
   financeAccounts FinanceAccount[]
   financeCategories FinanceCategory[]
   financialMovements FinancialMovement[]
+  cashVouchers CashVoucher[]
+  cashVoucherChanges CashVoucherChangeLog[]
   purchasePaymentAllocationChanges PurchasePaymentAllocationChange[]
 
   @@map("companies")
@@ -216,6 +223,8 @@ model Membership {
   financeAccountsCreated FinanceAccount[] @relation("FinanceAccountCreator")
   financeCategoriesCreated FinanceCategory[] @relation("FinanceCategoryCreator")
   financialMovementsCreated FinancialMovement[] @relation("FinancialMovementCreator")
+  cashVouchersCreated CashVoucher[] @relation("CashVoucherCreator")
+  cashVoucherChangesMade CashVoucherChangeLog[] @relation("CashVoucherChangeActor")
   purchasePaymentAllocationsCreated PurchasePaymentAllocation[] @relation("PurchasePaymentAllocationCreator")
 
   @@unique([company_id, id])
@@ -918,11 +927,57 @@ model FinancialMovement {
   reversedMovement    FinancialMovement?   @relation("FinancialMovementReversal", fields: [company_id, reverses_movement_id], references: [company_id, id], onDelete: Restrict)
   reversalMovements   FinancialMovement[]  @relation("FinancialMovementReversal")
   purchasePaymentAllocations PurchasePaymentAllocation[]
+  cashVoucher CashVoucher?
 
   @@unique([company_id, id])
   @@index([company_id, account_id, occurred_on, created_at])
   @@index([company_id, category_id, occurred_on])
   @@map("financial_movements")
+}
+
+model CashVoucher {
+  id                 String          @id @default(uuid(7)) @db.Uuid
+  company_id         String          @db.Uuid
+  movement_id        String          @db.Uuid
+  voucher_type       CashVoucherType
+  voucher_number     String          @db.VarChar(40)
+  issued_on          DateTime        @db.Date
+  amount             Decimal         @db.Decimal(14, 2)
+  currency           String          @db.Char(3)
+  counterparty       String?         @db.VarChar(200)
+  purpose            String?         @db.VarChar(500)
+  reverses_voucher_id String?        @db.Uuid
+  created_by         String          @db.Uuid
+  created_at         DateTime        @default(now()) @db.Timestamptz(3)
+  company            Company         @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  movement           FinancialMovement @relation(fields: [company_id, movement_id], references: [company_id, id], onDelete: Restrict)
+  reversesVoucher    CashVoucher?    @relation("CashVoucherReversal", fields: [company_id, reverses_voucher_id], references: [company_id, id], onDelete: Restrict)
+  reversalVouchers   CashVoucher[]   @relation("CashVoucherReversal")
+  creator            Membership      @relation("CashVoucherCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  changes            CashVoucherChangeLog[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, movement_id])
+  @@unique([company_id, voucher_number])
+  @@index([company_id, issued_on, created_at])
+  @@map("cash_vouchers")
+}
+
+model CashVoucherChangeLog {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  company_id  String     @db.Uuid
+  voucher_id  String     @db.Uuid
+  changed_by  String     @db.Uuid
+  changed_at  DateTime   @default(now()) @db.Timestamptz(3)
+  reason      String     @db.VarChar(1000)
+  before_data Json
+  after_data  Json
+  company     Company    @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  voucher     CashVoucher @relation(fields: [company_id, voucher_id], references: [company_id, id], onDelete: Restrict)
+  actor       Membership @relation("CashVoucherChangeActor", fields: [company_id, changed_by], references: [company_id, id], onDelete: Restrict)
+
+  @@index([company_id, voucher_id, changed_at])
+  @@map("cash_voucher_change_log")
 }
 
 model SyncOperation {
