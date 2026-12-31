@@ -21,7 +21,7 @@ export async function createBillingDocument(form:FormData){
  const customerId=String(form.get("customer_id")??""),jobId=String(form.get("job_id")??"")||null;
  const type=String(form.get("document_type")??"invoice"),title=String(form.get("title")??"").trim();
  const issueDate=date(String(form.get("issue_date")??""));
- const dueDate=String(form.get("due_date")??"")?date(String(form.get("due_date"))):null;
+ const dueDate=String(form.get("due_date")??"")?date(String(form.get("due_date"))):null;\n const taxableDate=String(form.get("taxable_supply_date")??"")?date(String(form.get("taxable_supply_date"))):null;
  const note=String(form.get("note")??"").trim();
  if(!UUID.test(customerId)||(jobId&&!UUID.test(jobId)))throw new Error("Vyberte platného zákazníka a zakázku.");
  if(!["advance_request","invoice","final_invoice"].includes(type))throw new Error("Neplatný typ dokladu.");
@@ -32,8 +32,8 @@ export async function createBillingDocument(form:FormData){
   if(!customer)throw new Error("Zákazník nebyl nalezen.");
   if(jobId){const job=await tx.job.findFirst({where:{id:jobId,company_id:c.membership.company_id,customer_id:customerId,archived_at:null}});if(!job)throw new Error("Zakázka nepatří vybranému zákazníkovi.");}
   const company=await tx.company.findUnique({where:{id:c.membership.company_id}});
-  await tx.$executeRaw`INSERT INTO billing_documents(id,company_id,customer_id,job_id,document_type,issue_date,due_date,title,note,issuer_snapshot,customer_snapshot,created_by)
-   VALUES(${id}::uuid,${c.membership.company_id}::uuid,${customerId}::uuid,${jobId}::uuid,${type}::"BillingDocumentType",${issueDate}::date,${dueDate}::date,${title},${note||null},
+  await tx.$executeRaw`INSERT INTO billing_documents(id,company_id,customer_id,job_id,document_type,issue_date,due_date,taxable_supply_date,title,note,issuer_snapshot,customer_snapshot,created_by)
+   VALUES(${id}::uuid,${c.membership.company_id}::uuid,${customerId}::uuid,${jobId}::uuid,${type}::"BillingDocumentType",${issueDate}::date,${dueDate}::date,${taxableDate}::date,${title},${note||null},
    ${JSON.stringify({name:company?.name??"",ico:company?.ico??null,dic:company?.dic??null})}::jsonb,
    ${JSON.stringify({id:customer.id,type:customer.type,name:customer.name,ico:customer.ico,dic:customer.dic})}::jsonb,${c.membership.id}::uuid)`;
   await recordAuditEvent(tx,{companyId:c.membership.company_id,userId:c.user.id,action:"finance.billing_document_created",entity:"billing_document",entityId:id,data:{documentType:type,customerId,jobId}});
@@ -92,11 +92,11 @@ export async function deleteBillingDocumentItem(form:FormData){
 
 export async function updateBillingDocument(form:FormData){
  const c=await requirePermission("finance.documents.manage"),id=String(form.get("document_id")??"");
- const title=String(form.get("title")??"").trim(),issue=date(String(form.get("issue_date")??"")),due=String(form.get("due_date")??"")?date(String(form.get("due_date"))):null,note=String(form.get("note")??"").trim(),why=reason(String(form.get("reason")??""));
+ const title=String(form.get("title")??"").trim(),issue=date(String(form.get("issue_date")??"")),due=String(form.get("due_date")??"")?date(String(form.get("due_date"))):null,taxable=String(form.get("taxable_supply_date")??"")?date(String(form.get("taxable_supply_date"))):null,note=String(form.get("note")??"").trim(),why=reason(String(form.get("reason")??""));
  if(!UUID.test(id)||title.length<2||title.length>200||note.length>3000)throw new Error("Zkontrolujte údaje dokladu.");
  await withContext(c.user.id,c.membership.company_id,async tx=>{
   await setReason(tx,why);
-  const result=await tx.$executeRaw`UPDATE billing_documents SET title=${title},issue_date=${issue}::date,due_date=${due}::date,note=${note||null},version=version+1
+  const result=await tx.$executeRaw`UPDATE billing_documents SET title=${title},issue_date=${issue}::date,due_date=${due}::date,taxable_supply_date=${taxable}::date,note=${note||null},version=version+1
    WHERE company_id=${c.membership.company_id}::uuid AND id=${id}::uuid AND status<>'voided'`;
   if(!result)throw new Error("Doklad nebyl nalezen nebo je stornovaný.");
   await recordAuditEvent(tx,{companyId:c.membership.company_id,userId:c.user.id,action:"finance.billing_document_edited",entity:"billing_document",entityId:id,data:{reason:why}});
