@@ -228,7 +228,7 @@ DECLARE v_doc billing_documents%ROWTYPE; v_move financial_movements%ROWTYPE; v_a
 BEGIN
  SELECT * INTO v_doc FROM billing_documents WHERE company_id=NEW.company_id AND id=NEW.document_id FOR UPDATE;
  SELECT * INTO v_move FROM financial_movements WHERE company_id=NEW.company_id AND id=NEW.movement_id FOR UPDATE;
- IF NOT FOUND OR v_doc.status<>'issued' OR v_move.movement_kind='reversal' OR v_move.direction<>'income'
+ IF NOT FOUND OR v_doc.status<>'issued' OR v_move.movement_kind<>'transaction' OR v_move.direction<>'income'
     OR v_move.currency<>v_doc.currency OR v_move.occurred_on IS NULL
     OR v_doc.document_type NOT IN ('advance_request','invoice','final_invoice') THEN
    RAISE EXCEPTION 'An issued receivable and matching income movement are required.' USING ERRCODE='23514';
@@ -256,7 +256,7 @@ DECLARE v_final billing_documents%ROWTYPE; v_advance billing_documents%ROWTYPE; 
 BEGIN
  SELECT * INTO v_final FROM billing_documents WHERE company_id=NEW.company_id AND id=NEW.final_document_id FOR UPDATE;
  SELECT * INTO v_advance FROM billing_documents WHERE company_id=NEW.company_id AND id=NEW.advance_document_id FOR UPDATE;
- IF NOT FOUND OR v_final.document_type<>'final_invoice' OR v_final.status<>'issued'
+ IF NOT FOUND OR v_final.document_type<>'final_invoice' OR v_final.status NOT IN ('draft','issued')
     OR v_advance.document_type<>'advance_request' OR v_advance.status<>'issued'
     OR v_final.customer_id<>v_advance.customer_id OR v_final.currency<>v_advance.currency THEN
    RAISE EXCEPTION 'Final invoice and advance must be issued for the same customer and currency.' USING ERRCODE='23514';
