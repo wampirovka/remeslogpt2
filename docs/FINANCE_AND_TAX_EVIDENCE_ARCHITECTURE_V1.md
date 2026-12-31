@@ -141,6 +141,7 @@ The following implementation slices are present on branch architecture/database-
 - reason-required corrections to issued document fields, items, payment allocations and advance applications, with before/after snapshots and audit events;
 - CSV tax-evidence exports from actual bank/cash movements, plus a category summary;
 - supplier payment allocations linking received purchase documents to actual outgoing movements, including partial payments, one movement split across documents, reason-required amount corrections/removal, and immutable change history;
+- reason-required reversals of bank/cash movements, one reversal per original movement, preserving the original row and blocking reversal while an issued invoice or supplier document still references the payment;
 - supplier payment allocation page at /finance/payables.
 
 Supplier payment allocations never create another expense movement. They only explain which received document an already-recorded outgoing movement paid. Allocations are constrained by supplier document total and source movement amount, currency and direction. An allocated movement cannot be reversed until its document allocation is removed or corrected. The original money movement remains intact when an allocation is removed.
