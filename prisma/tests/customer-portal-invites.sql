@@ -35,6 +35,14 @@ BEGIN
   IF jsonb_array_length(portal_customer_overview()) < 1 THEN
     RAISE EXCEPTION 'Redeemed customer identity is missing from portal overview';
   END IF;
+  PERFORM portal_customer_send_job_message(
+    '00000000-0000-0000-0000-000000000003',
+    'Prosím o potvrzení termínu realizace.'
+  );
+  payload := portal_customer_job_messages('00000000-0000-0000-0000-000000000003');
+  IF jsonb_array_length(payload) <> 1 OR payload->0->>'sender_type' <> 'customer' THEN
+    RAISE EXCEPTION 'Customer portal message was not stored or returned correctly';
+  END IF;
 
   BEGIN
     PERFORM portal_redeem_access_token(v_token_hash);
