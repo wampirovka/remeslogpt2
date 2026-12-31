@@ -33,6 +33,7 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.issue')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.purchase_payments.view')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.purchase_payments.manage')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.movements.reverse')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.payments.allocate')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.tax_export') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
