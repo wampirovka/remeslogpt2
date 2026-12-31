@@ -25,7 +25,7 @@ The implementation can be staged, but the schema must not conflate documents wit
 - A non-cash offset between documents is a settlement, not a bank/cash movement.
 - A cash receipt/payment voucher documents a cash transaction and must reference the corresponding cash-account movement. It must not create a second independent income/expense entry.
 - A credit note is its own issued document and must preserve its relationship to the credited document.
-- Issued documents and posted financial movements are immutable in their material fields. Corrections use void/reversal/correction records with reasons and audit history.
+- Posted financial movements are immutable and corrected by reversal plus replacement. Issued billing documents and their line items can be corrected retrospectively, but every update/removal requires a reason and stores before/after values in append-only history; linked payment and advance balances are revalidated.
 - Tax evidence must not double count a movement because it is linked to both a document and a job.
 
 ## Data model boundaries
@@ -44,7 +44,7 @@ The company/customer/supplier data may change later. An issued document stores i
 ### Issued documents
 billing_documents is the commercial document header with a typed discriminator, company, customer, optional job, document number, issue/taxable-supply/due dates, currency, totals, status, and immutable issuer/recipient snapshots.
 
-billing_document_versions and billing_document_items hold draft/published content. Publishing freezes the version and its rows. A new revision is a new version, never an edit to a published snapshot.
+billing_document_items stores document lines. Drafts and issued documents can be corrected in place only through a reason-required operation; a database trigger records every header/item insertion, update and deletion, including before/after values. Document identity, customer, type and currency stay stable so payment and advance references cannot silently change.
 
 Initial document kinds:
 - advance payment request (proforma; not itself a tax document);
@@ -119,7 +119,7 @@ Double-entry bookkeeping, payroll, bank-feed automation, automatic FX conversion
 4. Partial and split allocations cannot exceed either side's remaining amount.
 5. A non-cash offset never changes a bank/cash account balance.
 6. A cash voucher maps to one cash movement, not two.
-7. Published document snapshots and posted movements cannot be edited or deleted.
+7. Posted movements cannot be edited or deleted; document content corrections are reason-required and fully versioned in the append-only change history.
 8. Reversals preserve original history and require a reason.
 9. Tenant isolation and role checks are enforced at both application and database boundaries.
 10. Tax reports reconcile to the underlying movements and show unallocated/unclassified amounts instead of silently inventing classifications.
