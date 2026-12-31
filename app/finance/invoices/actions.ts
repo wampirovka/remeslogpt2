@@ -170,3 +170,26 @@ export async function removePaymentAllocation(formData:FormData){
  });
  revalidatePath("/finance/invoices/"+documentId);redirect("/finance/invoices/"+documentId+"?payment=removed");
 }
+
+
+export async function changeAdvanceApplication(formData:FormData){
+ const c=await requirePermission("finance.documents.manage"),documentId=String(formData.get("final_document_id")??""),applicationId=String(formData.get("application_id")??""),value=amount(String(formData.get("amount")??"")),why=reason(String(formData.get("reason")??""));
+ if(!UUID.test(documentId)||!UUID.test(applicationId))throw new Error("Neplatný odečet zálohy.");
+ await withContext(c.user.id,c.membership.company_id,async tx=>{
+  await setReason(tx,why);
+  await tx.$executeRaw`UPDATE advance_applications SET amount=${value}::numeric WHERE company_id=${c.membership.company_id}::uuid AND id=${applicationId}::uuid AND final_document_id=${documentId}::uuid`;
+  await recordAuditEvent(tx,{companyId:c.membership.company_id,userId:c.user.id,action:"finance.advance_application_edited",entity:"advance_application",entityId:applicationId,data:{documentId,amount:value,reason:why}});
+ });
+ revalidatePath("/finance/invoices/"+documentId);redirect("/finance/invoices/"+documentId+"?advance=updated");
+}
+
+export async function removeAdvanceApplication(formData:FormData){
+ const c=await requirePermission("finance.documents.manage"),documentId=String(formData.get("final_document_id")??""),applicationId=String(formData.get("application_id")??""),why=reason(String(formData.get("reason")??""));
+ if(!UUID.test(documentId)||!UUID.test(applicationId))throw new Error("Neplatný odečet zálohy.");
+ await withContext(c.user.id,c.membership.company_id,async tx=>{
+  await setReason(tx,why);
+  await tx.$executeRaw`DELETE FROM advance_applications WHERE company_id=${c.membership.company_id}::uuid AND id=${applicationId}::uuid AND final_document_id=${documentId}::uuid`;
+  await recordAuditEvent(tx,{companyId:c.membership.company_id,userId:c.user.id,action:"finance.advance_application_removed",entity:"billing_document",entityId:documentId,data:{applicationId,reason:why}});
+ });
+ revalidatePath("/finance/invoices/"+documentId);redirect("/finance/invoices/"+documentId+"?advance=removed");
+}
