@@ -71,6 +71,22 @@ enum StockDirection {
   out
 }
 
+enum FinanceAccountType {
+  bank
+  cash
+}
+
+enum FinancialDirection {
+  income
+  expense
+}
+
+enum FinancialMovementKind {
+  opening
+  transaction
+  reversal
+}
+
 enum TakenAtSource {
   exif
   manual
@@ -99,6 +115,9 @@ model Company {
   offers          Offer[]
   offerDecisions  OfferDecision[]
   portalJobMessages PortalJobMessage[]
+  financeAccounts FinanceAccount[]
+  financeCategories FinanceCategory[]
+  financialMovements FinancialMovement[]
 
   @@map("companies")
 }
@@ -187,6 +206,9 @@ model Membership {
   offerVersionsCreated OfferVersion[] @relation("OfferVersionCreator")
   offerVersionsPublished OfferVersion[] @relation("OfferVersionPublisher")
   portalMessagesSent PortalJobMessage[]
+  financeAccountsCreated FinanceAccount[] @relation("FinanceAccountCreator")
+  financeCategoriesCreated FinanceCategory[] @relation("FinanceCategoryCreator")
+  financialMovementsCreated FinancialMovement[] @relation("FinancialMovementCreator")
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
@@ -784,6 +806,77 @@ model BillingExportItem {
   allocation    PurchaseItemAllocation? @relation(fields: [company_id, allocation_id], references: [company_id, id], onDelete: Restrict)
 
   @@map("billing_export_items")
+}
+
+
+model FinanceAccount {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  company_id      String              @db.Uuid
+  account_type    FinanceAccountType
+  name            String              @db.VarChar(120)
+  currency        String              @default("CZK") @db.Char(3)
+  bank_account_number String?          @db.VarChar(64)
+  bank_code       String?             @db.VarChar(8)
+  iban            String?             @db.VarChar(34)
+  is_active       Boolean             @default(true)
+  created_by      String              @db.Uuid
+  created_at      DateTime            @default(now()) @db.Timestamptz(3)
+  company         Company             @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  creator         Membership          @relation("FinanceAccountCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  movements       FinancialMovement[]
+
+  @@unique([company_id, id])
+  @@index([company_id, is_active, account_type])
+  @@map("finance_accounts")
+}
+
+model FinanceCategory {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  company_id      String              @db.Uuid
+  direction       FinancialDirection
+  code            String              @db.VarChar(40)
+  name            String              @db.VarChar(120)
+  tax_deductible  Boolean             @default(false)
+  is_active       Boolean             @default(true)
+  created_by      String              @db.Uuid
+  created_at      DateTime            @default(now()) @db.Timestamptz(3)
+  company         Company             @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  creator         Membership          @relation("FinanceCategoryCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  movements       FinancialMovement[]
+
+  @@unique([company_id, id])
+  @@unique([company_id, direction, code])
+  @@index([company_id, direction, is_active])
+  @@map("finance_categories")
+}
+
+model FinancialMovement {
+  id                  String                @id @default(uuid(7)) @db.Uuid
+  company_id          String                @db.Uuid
+  account_id          String                @db.Uuid
+  direction           FinancialDirection
+  movement_kind       FinancialMovementKind @default(transaction)
+  occurred_on         DateTime              @db.Date
+  amount              Decimal               @db.Decimal(14, 2)
+  currency            String                @db.Char(3)
+  category_id         String?               @db.Uuid
+  counterparty        String?               @db.VarChar(200)
+  description         String?               @db.VarChar(500)
+  external_reference  String?               @db.VarChar(120)
+  reverses_movement_id String?              @db.Uuid
+  created_by          String                @db.Uuid
+  created_at          DateTime              @default(now()) @db.Timestamptz(3)
+  company             Company               @relation(fields: [company_id], references: [id], onDelete: Restrict)
+  account             FinanceAccount        @relation(fields: [company_id, account_id], references: [company_id, id], onDelete: Restrict)
+  category            FinanceCategory?      @relation(fields: [company_id, category_id], references: [company_id, id], onDelete: Restrict)
+  creator             Membership            @relation("FinancialMovementCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+  reversedMovement    FinancialMovement?   @relation("FinancialMovementReversal", fields: [company_id, reverses_movement_id], references: [company_id, id], onDelete: Restrict)
+  reversalMovements   FinancialMovement[]  @relation("FinancialMovementReversal")
+
+  @@unique([company_id, id])
+  @@index([company_id, account_id, occurred_on, created_at])
+  @@index([company_id, category_id, occurred_on])
+  @@map("financial_movements")
 }
 
 model SyncOperation {
