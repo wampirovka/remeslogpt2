@@ -44,6 +44,15 @@ DO $billing$ BEGIN
   VALUES ('20000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000006','20000000-0000-0000-0000-000000000003',1,'00000000-0000-0000-0000-000000000040');
   RAISE EXCEPTION 'Expected unpaid/used advance to be rejected.';
  EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN
+  DELETE FROM payment_allocations WHERE id='20000000-0000-0000-0000-000000000005';
+  RAISE EXCEPTION 'Expected already-applied advance payment allocation to be protected.';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN
+  UPDATE billing_document_items SET unit_price=900,line_net=900,line_total=900
+   WHERE id='20000000-0000-0000-0000-000000000007';
+  RAISE EXCEPTION 'Expected document total below settlements to be rejected.';
+ EXCEPTION WHEN check_violation THEN NULL; END;
 END $billing$;
 
 SELECT set_config('app.change_reason','Oprava ceny podle skutečného rozsahu',true);
