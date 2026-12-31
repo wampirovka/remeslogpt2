@@ -154,7 +154,8 @@ ALTER TABLE payment_allocation_change_log FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant ON payment_allocation_change_log USING(company_id=app_company()) WITH CHECK(company_id=app_company());
 
 REVOKE ALL ON billing_documents,billing_document_items,payment_allocations,advance_applications,billing_document_change_log,payment_allocation_change_log FROM remeslo_app;
-GRANT SELECT,INSERT,UPDATE ON billing_documents TO remeslo_app;\nGRANT SELECT,INSERT,UPDATE,DELETE ON billing_document_items,payment_allocations,advance_applications TO remeslo_app;
+GRANT SELECT,INSERT,UPDATE ON billing_documents TO remeslo_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON billing_document_items,payment_allocations,advance_applications TO remeslo_app;
 GRANT SELECT,INSERT ON billing_document_change_log,payment_allocation_change_log TO remeslo_app;
 
 CREATE FUNCTION billing_record_document_change()
