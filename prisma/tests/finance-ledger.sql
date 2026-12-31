@@ -17,6 +17,13 @@ VALUES ('10000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-00000000
 
 RESET ROLE;
 DO $finance$ BEGIN
+ IF (SELECT count(*) FROM cash_vouchers WHERE company_id='00000000-0000-0000-0000-000000000001') <> 2 THEN RAISE EXCEPTION 'Cash transactions and reversals must each create one voucher.'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM cash_vouchers WHERE movement_id='10000000-0000-0000-0000-000000000004' AND voucher_number='PPD-2026-0001' AND voucher_type='receipt') THEN RAISE EXCEPTION 'Cash receipt voucher numbering is incorrect.'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM cash_vouchers v JOIN cash_vouchers original ON original.id=v.reverses_voucher_id WHERE v.movement_id='10000000-0000-0000-0000-000000000007' AND v.voucher_number='VPD-2026-0001' AND original.movement_id='10000000-0000-0000-0000-000000000004') THEN RAISE EXCEPTION 'Cash reversal voucher must link to the original voucher.'; END IF;
+ PERFORM set_config('app.change_reason','Oprava účelu platby',true);
+ UPDATE cash_vouchers SET purpose='Opravený účel' WHERE movement_id='10000000-0000-0000-0000-000000000004';
+ IF (SELECT count(*) FROM cash_voucher_change_log WHERE voucher_id=(SELECT id FROM cash_vouchers WHERE movement_id='10000000-0000-0000-0000-000000000004')) <> 1 THEN RAISE EXCEPTION 'Cash voucher correction must be logged.'; END IF;
+
  IF (SELECT sum(CASE WHEN direction='income' THEN amount ELSE -amount END) FROM financial_movements
      WHERE company_id='00000000-0000-0000-0000-000000000001' AND account_id='10000000-0000-0000-0000-000000000001' ) <> 1000
  THEN RAISE EXCEPTION 'Finance account balance projection is incorrect after reversal'; END IF;
