@@ -106,7 +106,7 @@ export async function updateBillingDocument(form:FormData){
 }
 
 export async function issueBillingDocument(form:FormData){
- const c=await requirePermission("finance.documents.issue"),id=String(formData.get("document_id")??"");
+ const c=await requirePermission("finance.documents.issue"),id=String(form.get("document_id")??"");
  if(!UUID.test(id))throw new Error("Neplatný doklad.");
  await withContext(c.user.id,c.membership.company_id,async tx=>{
   await tx.$queryRaw`SELECT id FROM billing_documents WHERE company_id=${c.membership.company_id}::uuid AND id=${id}::uuid FOR UPDATE`;
