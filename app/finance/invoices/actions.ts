@@ -21,7 +21,8 @@ export async function createBillingDocument(form:FormData){
  const customerId=String(form.get("customer_id")??""),jobId=String(form.get("job_id")??"")||null;
  const type=String(form.get("document_type")??"invoice"),title=String(form.get("title")??"").trim();
  const issueDate=date(String(form.get("issue_date")??""));
- const dueDate=String(form.get("due_date")??"")?date(String(form.get("due_date"))):null;\n const taxableDate=String(form.get("taxable_supply_date")??"")?date(String(form.get("taxable_supply_date"))):null;
+ const dueDate=String(form.get("due_date")??"")?date(String(form.get("due_date"))):null;
+ const taxableDate=String(form.get("taxable_supply_date")??"")?date(String(form.get("taxable_supply_date"))):null;
  const note=String(form.get("note")??"").trim();
  if(!UUID.test(customerId)||(jobId&&!UUID.test(jobId)))throw new Error("Vyberte platného zákazníka a zakázku.");
  if(!["advance_request","invoice","final_invoice"].includes(type))throw new Error("Neplatný typ dokladu.");
