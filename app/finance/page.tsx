@@ -29,7 +29,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     accountBalances.set(balance.account_id, (accountBalances.get(balance.account_id) ?? 0) + value);
   }
   return <main className="page-shell">
-    <header className="page-header"><div><div className="eyebrow">FIRMA · FINANCE</div><h1>Finance</h1><p>Bankovní a pokladní pohyby, fakturace a peněžní daňová evidence.</p><nav style={{display:"flex",gap:12,flexWrap:"wrap"}}><Link href="/finance/invoices">Fakturace a zálohy</Link><Link href="/">Zpět na přehled</Link></nav></div></header>
+    <header className="page-header"><div><div className="eyebrow">FIRMA · FINANCE</div><h1>Finance</h1><p>Bankovní a pokladní pohyby, fakturace a peněžní daňová evidence.</p><nav style={{display:"flex",gap:12,flexWrap:"wrap"}}><Link href="/finance/invoices">Fakturace a zálohy</Link>{(context.permissions.has("*")||context.permissions.has("finance.purchase_payments.view"))&&<Link href="/finance/payables">Úhrady dodavatelů</Link>}<Link href="/">Zpět na přehled</Link></nav></div></header>
     {params.account === "created" && <p role="status">Účet nebo pokladna byla založena.</p>}
     {params.category === "created" && <p role="status">Kategorie byla vytvořena.</p>}
     {params.movement === "created" && <p role="status">Finanční pohyb byl zaevidován.</p>}
