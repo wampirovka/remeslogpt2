@@ -632,3 +632,61 @@ BEGIN
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
 END $$;
+
+CREATE OR REPLACE FUNCTION guard_payment_allocation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ v_doc billing_documents%ROWTYPE; v_move financial_movements%ROWTYPE;
+ v_allocated numeric(14,2); v_applied numeric(14,2);
+ v_doc_id uuid; v_company uuid; v_amount numeric(14,2);
+BEGIN
+ v_company:=CASE WHEN TG_OP='DELETE' THEN OLD.company_id ELSE NEW.company_id END;
+ v_doc_id:=CASE WHEN TG_OP='DELETE' THEN OLD.document_id ELSE NEW.document_id END;
+ v_amount:=CASE WHEN TG_OP='DELETE' THEN 0 ELSE NEW.amount END;
+ SELECT * INTO v_doc FROM billing_documents WHERE company_id=v_company AND id=v_doc_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Billing document not found.' USING ERRCODE='23514'; END IF;
+ IF TG_OP<>'DELETE' THEN
+  -- Advisory lock serializes allocations without granting UPDATE on the immutable money ledger.
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.movement_id::text,0));
+  SELECT * INTO v_move FROM financial_movements WHERE company_id=NEW.company_id AND id=NEW.movement_id;
+  IF NOT FOUND OR v_doc.status<>'issued' OR v_move.movement_kind<>'transaction' OR v_move.direction<>'income'
+     OR v_move.currency<>v_doc.currency OR v_doc.document_type NOT IN ('advance_request','invoice','final_invoice')
+     OR EXISTS(SELECT 1 FROM financial_movements r WHERE r.company_id=NEW.company_id AND r.reverses_movement_id=NEW.movement_id) THEN
+    RAISE EXCEPTION 'An issued receivable and unreversed matching income movement are required.' USING ERRCODE='23514';
+  END IF;
+  SELECT COALESCE(sum(amount),0) INTO v_allocated FROM payment_allocations
+   WHERE company_id=NEW.company_id AND movement_id=NEW.movement_id AND id<>NEW.id;
+  IF v_allocated+NEW.amount>v_move.amount THEN
+    RAISE EXCEPTION 'Payment allocation exceeds the source movement.' USING ERRCODE='23514';
+  END IF;
+ END IF;
+ SELECT COALESCE(sum(amount),0) INTO v_allocated FROM payment_allocations
+  WHERE company_id=v_company AND document_id=v_doc_id
+    AND id<>CASE WHEN TG_OP='DELETE' THEN OLD.id ELSE NEW.id END;
+ SELECT COALESCE(sum(amount),0) INTO v_applied FROM advance_applications
+  WHERE company_id=v_company AND final_document_id=v_doc_id;
+ IF v_allocated+v_applied+v_amount>v_doc.total THEN
+   RAISE EXCEPTION 'Payment allocation exceeds the document open amount.' USING ERRCODE='23514';
+ END IF;
+ IF v_doc.document_type='advance_request' THEN
+  SELECT COALESCE(sum(amount),0) INTO v_applied FROM advance_applications
+   WHERE company_id=v_company AND advance_document_id=v_doc_id;
+  IF v_allocated+v_amount<v_applied THEN
+   RAISE EXCEPTION 'A received advance cannot be reduced below the amount already deducted from final invoices.' USING ERRCODE='23514';
+  END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION prevent_reversal_of_allocated_payment()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.movement_kind='reversal' THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.reverses_movement_id::text,0));
+  IF EXISTS (SELECT 1 FROM payment_allocations WHERE company_id=NEW.company_id AND movement_id=NEW.reverses_movement_id) THEN
+   RAISE EXCEPTION 'Unallocate the payment from documents before reversing the financial movement.' USING ERRCODE='23514';
+  END IF;
+ END IF;
+ RETURN NEW;
+END $$;
