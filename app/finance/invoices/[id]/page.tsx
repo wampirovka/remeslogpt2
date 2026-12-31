@@ -14,7 +14,7 @@ const date=(v:Date|string|null)=>v?new Intl.DateTimeFormat("cs-CZ",{timeZone:"UT
 const types:Record<string,string>={advance_request:"Zálohová faktura / výzva",invoice:"Faktura",final_invoice:"Konečná faktura",advance_tax_document:"Daňový doklad k záloze",credit_note:"Dobropis"};
 const status:Record<string,string>={draft:"Koncept",issued:"Vystaveno",voided:"Stornováno"};
 
-export default async function BillingDocumentDetail({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<Record<string,string|undefined>>}){
+export default async function BillingDocumentDetail({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{issued?:string;advance?:string;payment?:string;updated?:string;item?:string}>}){
  const c=await requirePermission("finance.documents.view"),{id}=await params,query=await searchParams;
  const canManage=c.permissions.has("*")||c.permissions.has("finance.documents.manage");
  const canIssue=c.permissions.has("*")||c.permissions.has("finance.documents.issue");
