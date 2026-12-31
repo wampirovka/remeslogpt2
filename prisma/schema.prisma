@@ -81,6 +81,12 @@ enum FinancialDirection {
   expense
 }
 
+enum FinanceTaxTreatment {
+  unknown
+  deductible
+  non_deductible
+}
+
 enum FinancialMovementKind {
   opening
   transaction
@@ -836,7 +842,7 @@ model FinanceCategory {
   direction       FinancialDirection
   code            String              @db.VarChar(40)
   name            String              @db.VarChar(120)
-  tax_deductible  Boolean             @default(false)
+  tax_treatment   FinanceTaxTreatment @default(unknown)
   is_active       Boolean             @default(true)
   created_by      String              @db.Uuid
   created_at      DateTime            @default(now()) @db.Timestamptz(3)
