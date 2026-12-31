@@ -14,12 +14,12 @@ export default async function SupplierPaymentsPage({searchParams}:{searchParams:
  const data=await withContext(context.user.id,context.membership.company_id,async tx=>{
   const [documents,movements,changes]=await Promise.all([
    tx.purchaseDocument.findMany({where:{company_id:context.membership.company_id,status:"recorded"},include:{paymentAllocations:{include:{movement:{include:{account:true}}}}},orderBy:[{issued_on:"desc"},{created_at:"desc"}],take:200}),
-   tx.financialMovement.findMany({where:{company_id:context.membership.company_id,direction:"expense",movement_kind:"transaction"},include:{account:true,purchasePaymentAllocations:true},orderBy:[{occurred_on:"desc"},{created_at:"desc"}],take:300}),
+   tx.financialMovement.findMany({where:{company_id:context.membership.company_id,direction:"expense",movement_kind:"transaction"},include:{account:true,purchasePaymentAllocations:true,reversalMovements:{select:{id:true}}},orderBy:[{occurred_on:"desc"},{created_at:"desc"}],take:300}),
    tx.purchasePaymentAllocationChange.findMany({where:{company_id:context.membership.company_id},orderBy:{changed_at:"desc"},take:100})
   ]);
   return {documents,movements,changes};
  });
- const availableMovements=data.movements.map(m=>({...m,remaining:Number(m.amount)-m.purchasePaymentAllocations.reduce((sum,a)=>sum+Number(a.amount),0)})).filter(m=>m.remaining>0&&!data.movements.some(r=>r.reverses_movement_id===m.id));
+ const availableMovements=data.movements.map(m=>({...m,remaining:Number(m.amount)-m.purchasePaymentAllocations.reduce((sum,a)=>sum+Number(a.amount),0)})).filter(m=>m.remaining>0&&m.reversalMovements.length===0);
  return <main className="page-shell">
   <header className="page-header"><div><div className="eyebrow">FINANCE · ZÁVAZKY</div><h1>Úhrady přijatých dokladů</h1><p>Přiřazení skutečných bankovních a pokladních výdajů k fakturám a účtenkám dodavatelů.</p><nav style={{display:"flex",gap:12,flexWrap:"wrap"}}><Link href="/finance">Finance</Link><Link href="/purchases">Přijaté doklady</Link></nav></div></header>
   {params.status==="allocated"&&<p role="status">Úhrada byla přiřazena.</p>}
