@@ -152,6 +152,12 @@ BEGIN
      OR has_table_privilege('remeslo_web', 'offer_decisions', 'DELETE') THEN
     RAISE EXCEPTION 'Offer decisions must remain read-only through direct table access';
   END IF;
+  IF NOT has_table_privilege('remeslo_web', 'portal_job_messages', 'SELECT')
+     OR NOT has_table_privilege('remeslo_web', 'portal_job_messages', 'INSERT')
+     OR has_table_privilege('remeslo_web', 'portal_job_messages', 'UPDATE')
+     OR has_table_privilege('remeslo_web', 'portal_job_messages', 'DELETE') THEN
+    RAISE EXCEPTION 'Portal messages must be readable/appendable but not mutable or deletable';
+  END IF;
 
   IF NOT has_function_privilege('remeslo_app', 'portal_offer_payload(uuid)', 'EXECUTE')
      OR NOT has_function_privilege('remeslo_app', 'portal_decide_offer(uuid,uuid,"OfferDecisionType",character varying)', 'EXECUTE')
