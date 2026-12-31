@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const money = (value: number, currency: string) => new Intl.NumberFormat("cs-CZ", { style: "currency", currency }).format(value);
 const date = (value: Date) => new Intl.DateTimeFormat("cs-CZ", { timeZone: "UTC" }).format(value);
 
-export default async function FinancePage({ searchParams }: { searchParams: Promise<{ account?: string; category?: string; movement?: string }> }) {
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ account?: string; category?: string; movement?: string; voucher?: string }> }) {
   const context = await requirePermission("finance.view");
   const params = await searchParams;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());
