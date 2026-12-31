@@ -7,7 +7,7 @@ const money=(n:string|number,c:string)=>new Intl.NumberFormat("cs-CZ",{style:"cu
 const date=(v:Date|string)=>new Intl.DateTimeFormat("cs-CZ",{timeZone:"UTC"}).format(new Date(v));
 const labels:Record<string,string>={advance_request:"Záloha",invoice:"Faktura",final_invoice:"Konečná faktura",advance_tax_document:"Daňový doklad k záloze",credit_note:"Dobropis"};
 export default async function InvoicesPage(){
- const c=await requirePermission("finance.documents.view"),canManage=c.permissions.has("*")||c.permissions.has("finance.documents.manage");
+ const c=await requirePermission("finance.documents.view"),canManage=c.permissions.has("*")||c.permissions.has("finance.documents.manage");\n const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Prague"}).format(new Date());
  const data=await withContext(c.user.id,c.membership.company_id,async tx=>{
   const [customers,jobs,docs]=await Promise.all([
    tx.customer.findMany({where:{company_id:c.membership.company_id,archived_at:null},orderBy:{name:"asc"}}),
@@ -27,7 +27,7 @@ export default async function InvoicesPage(){
    <label>Zákazník<select name="customer_id" required><option value="">Vyberte zákazníka</option>{data.customers.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
    <label>Zakázka (nepovinná)<select name="job_id"><option value="">Bez zakázky</option>{data.jobs.map(x=><option key={x.id} value={x.id}>{x.job_number} · {x.title} · {x.customer.name}</option>)}</select></label>
    <label>Název / účel<input name="title" required maxLength={200} placeholder="Záloha na realizaci koupelny"/></label>
-   <label>Datum vystavení<input type="date" name="issue_date" defaultValue={new Date().toISOString().slice(0,10)} required/></label>
+   <label>Datum vystavení<input type="date" name="issue_date" defaultValue={today} required/></label>
    <label>Splatnost<input type="date" name="due_date"/></label><label>Datum uskutečnění zdanitelného plnění<input type="date" name="taxable_supply_date"/></label>
    <label>Poznámka<input name="note" maxLength={3000}/></label>
    <button type="submit">Vytvořit koncept</button>
