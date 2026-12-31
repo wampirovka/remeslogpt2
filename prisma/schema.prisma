@@ -124,6 +124,8 @@ model Company {
   financeAccounts FinanceAccount[]
   financeCategories FinanceCategory[]
   financialMovements FinancialMovement[]
+  purchasePaymentAllocations PurchasePaymentAllocation[]
+  purchasePaymentAllocationChanges PurchasePaymentAllocationChange[]
 
   @@map("companies")
 }
@@ -511,6 +513,7 @@ model PurchaseDocument {
   author          Membership       @relation(fields: [company_id, created_by], references: [company_id, id])
   purchaseItems   PurchaseItem[]
   fileAttachments FileAttachment[]
+  paymentAllocations PurchasePaymentAllocation[]
 
   @@unique([company_id, id])
   @@index([company_id, created_by])
@@ -815,6 +818,41 @@ model BillingExportItem {
 }
 
 
+
+model PurchasePaymentAllocation {
+  id                 String          @id @db.Uuid
+  company_id         String          @db.Uuid
+  purchase_document_id String        @db.Uuid
+  movement_id        String          @db.Uuid
+  amount             Decimal         @db.Decimal(14, 2)
+  created_by         String          @db.Uuid
+  created_at         DateTime        @default(now()) @db.Timestamptz(3)
+  document           PurchaseDocument @relation(fields: [company_id, purchase_document_id], references: [company_id, id], onDelete: Restrict)
+  movement           FinancialMovement @relation(fields: [company_id, movement_id], references: [company_id, id], onDelete: Restrict)
+  creator            Membership      @relation("PurchasePaymentAllocationCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@index([company_id, purchase_document_id])
+  @@index([company_id, movement_id])
+  @@map("purchase_payment_allocations")
+}
+
+model PurchasePaymentAllocationChange {
+  id          String   @id @db.Uuid
+  company_id  String   @db.Uuid
+  allocation_id String @db.Uuid
+  operation   String   @db.VarChar(10)
+  changed_by  String   @db.Uuid
+  changed_at  DateTime @default(now()) @db.Timestamptz(3)
+  reason      String   @db.VarChar(1000)
+  before_data Json
+  after_data  Json?
+  company     Company  @relation(fields: [company_id], references: [id], onDelete: Restrict)
+
+  @@index([company_id, allocation_id, changed_at])
+  @@map("purchase_payment_allocation_changes")
+}
+
 model FinanceAccount {
   id              String              @id @default(uuid(7)) @db.Uuid
   company_id      String              @db.Uuid
@@ -878,6 +916,7 @@ model FinancialMovement {
   creator             Membership            @relation("FinancialMovementCreator", fields: [company_id, created_by], references: [company_id, id], onDelete: Restrict)
   reversedMovement    FinancialMovement?   @relation("FinancialMovementReversal", fields: [company_id, reverses_movement_id], references: [company_id, id], onDelete: Restrict)
   reversalMovements   FinancialMovement[]  @relation("FinancialMovementReversal")
+  purchasePaymentAllocations PurchasePaymentAllocation[]
 
   @@unique([company_id, id])
   @@index([company_id, account_id, occurred_on, created_at])
