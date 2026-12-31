@@ -47,13 +47,17 @@ export async function createFinanceAccount(formData: FormData) {
     }});
     if (opening) {
       const amount = parseAmount(opening);
+      const openingMovementId = randomUUID();
       await tx.financialMovement.create({ data: {
-        id: randomUUID(), company_id: context.membership.company_id, account_id: id,
+        id: openingMovementId, company_id: context.membership.company_id, account_id: id,
         direction: openingDirection as "income" | "expense", movement_kind: "opening",
         occurred_on: parseDate(openingDate || new Date().toISOString().slice(0, 10)),
         amount, currency, created_by: context.membership.id,
         description: "Počáteční zůstatek",
       }});
+      await recordAuditEvent(tx, { companyId: context.membership.company_id, userId: context.user.id,
+        action: "finance.opening_movement_recorded", entity: "financial_movement", entityId: openingMovementId,
+        data: { accountId: id, direction: openingDirection, amount, currency } });
     }
     await recordAuditEvent(tx, { companyId: context.membership.company_id, userId: context.user.id,
       action: "finance.account_created", entity: "finance_account", entityId: id,
