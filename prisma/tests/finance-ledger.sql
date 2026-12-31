@@ -1,0 +1,35 @@
+-- Finance ledger invariants. Run after dev seed as database owner.
+BEGIN;
+SELECT set_config('app.user_id','00000000-0000-0000-0000-000000000020',true);
+SELECT set_config('app.company_id','00000000-0000-0000-0000-000000000001',true);
+SET LOCAL ROLE remeslo_app;
+
+INSERT INTO finance_accounts(id,company_id,account_type,name,currency,created_by)
+VALUES ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','cash','Testovací pokladna','CZK','00000000-0000-0000-0000-000000000040');
+INSERT INTO finance_categories(id,company_id,direction,code,name,tax_deductible,created_by)
+VALUES ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','income','service','Služby',false,'00000000-0000-0000-0000-000000000040');
+INSERT INTO financial_movements(id,company_id,account_id,direction,movement_kind,occurred_on,amount,currency,created_by,description)
+VALUES ('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','income','opening','2026-01-01',1000,'CZK','00000000-0000-0000-0000-000000000040','Počáteční zůstatek');
+INSERT INTO financial_movements(id,company_id,account_id,direction,movement_kind,occurred_on,amount,currency,category_id,created_by)
+VALUES ('10000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','income','transaction','2026-01-02',250,'CZK','10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000040');
+
+DO $$ BEGIN
+ IF (SELECT sum(CASE WHEN direction='income' THEN amount ELSE -amount END) FROM financial_movements
+     WHERE company_id='00000000-0000-0000-0000-000000000001' AND account_id='10000000-0000-0000-0000-000000000001') <> 1250
+ THEN RAISE EXCEPTION 'Finance account balance projection is incorrect'; END IF;
+ BEGIN
+  UPDATE financial_movements SET amount=999 WHERE id='10000000-0000-0000-0000-000000000004';
+  RAISE EXCEPTION 'Expected immutable movement update to fail';
+ EXCEPTION WHEN SQLSTATE '55000' THEN NULL; END;
+ BEGIN
+  INSERT INTO financial_movements(id,company_id,account_id,direction,movement_kind,occurred_on,amount,currency,created_by)
+  VALUES ('10000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','income','opening','2026-01-01',10,'CZK','00000000-0000-0000-0000-000000000040');
+  RAISE EXCEPTION 'Expected duplicate opening balance to fail';
+ EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN
+  INSERT INTO financial_movements(id,company_id,account_id,direction,movement_kind,occurred_on,amount,currency,created_by)
+  VALUES ('10000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','income','transaction','2026-01-03',10,'EUR','00000000-0000-0000-0000-000000000040');
+  RAISE EXCEPTION 'Expected account currency mismatch to fail';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+ROLLBACK;
