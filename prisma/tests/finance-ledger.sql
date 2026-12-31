@@ -13,7 +13,8 @@ VALUES ('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000
 INSERT INTO financial_movements(id,company_id,account_id,direction,movement_kind,occurred_on,amount,currency,category_id,created_by)
 VALUES ('10000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','income','transaction','2026-01-02',250,'CZK','10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000040');
 
-DO $$ BEGIN
+RESET ROLE;
+DO $ BEGIN
  IF (SELECT sum(CASE WHEN direction='income' THEN amount ELSE -amount END) FROM financial_movements
      WHERE company_id='00000000-0000-0000-0000-000000000001' AND account_id='10000000-0000-0000-0000-000000000001') <> 1250
  THEN RAISE EXCEPTION 'Finance account balance projection is incorrect'; END IF;
