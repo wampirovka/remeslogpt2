@@ -13,11 +13,11 @@ export default async function InvoicesPage(){
   const [customers,jobs,docs]=await Promise.all([
    tx.customer.findMany({where:{company_id:c.membership.company_id,archived_at:null},orderBy:{name:"asc"}}),
    tx.job.findMany({where:{company_id:c.membership.company_id,archived_at:null},include:{customer:true},orderBy:{job_number:"desc"},take:200}),
-   tx.$queryRaw<any[]>\`SELECT d.id,d.document_number,d.document_type,d.status,d.title,d.issue_date,d.due_date,d.currency,d.total,c.name AS customer_name,
+   tx.$queryRaw<any[]>`SELECT d.id,d.document_number,d.document_type,d.status,d.title,d.issue_date,d.due_date,d.currency,d.total,c.name AS customer_name,
     COALESCE((SELECT sum(p.amount) FROM payment_allocations p WHERE p.company_id=d.company_id AND p.document_id=d.id),0) AS paid,
     COALESCE((SELECT sum(a.amount) FROM advance_applications a WHERE a.company_id=d.company_id AND a.final_document_id=d.id),0) AS advances
     FROM billing_documents d JOIN customers c ON c.company_id=d.company_id AND c.id=d.customer_id
-    WHERE d.company_id=\${c.membership.company_id}::uuid ORDER BY d.issue_date DESC,d.created_at DESC LIMIT 200\`,
+    WHERE d.company_id=${c.membership.company_id}::uuid ORDER BY d.issue_date DESC,d.created_at DESC LIMIT 200`,
   ]);
   return {customers,jobs,docs};
  });
