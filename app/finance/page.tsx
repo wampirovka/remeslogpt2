@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { requirePermission } from "../../lib/session";
+import { withContext } from "../../lib/db";
+import { createFinanceAccount, createFinanceCategory, createFinancialMovement } from "./actions";
+
+export const dynamic = "force-dynamic";
+const money = (value: number, currency: string) => new Intl.NumberFormat("cs-CZ", { style: "currency", currency }).format(value);
+const date = (value: Date) => new Intl.DateTimeFormat("cs-CZ", { timeZone: "UTC" }).format(value);
+
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ account?: string; category?: string; movement?: string }> }) {
+  const context = await requirePermission("finance.view");
+  const params = await searchParams;
+  const canManageAccounts = context.permissions.has("*") || context.permissions.has("finance.accounts.manage");
+  const canManageCategories = context.permissions.has("*") || context.permissions.has("finance.categories.manage");
+  const canCreateMovements = context.permissions.has("*") || context.permissions.has("finance.movements.create");
+  const data = await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    const [accounts, categories, movements] = await Promise.all([
+      tx.financeAccount.findMany({ where: { company_id: context.membership.company_id }, orderBy: [{ is_active: "desc" }, { account_type: "asc" }, { name: "asc" }] }),
+      tx.financeCategory.findMany({ where: { company_id: context.membership.company_id, is_active: true }, orderBy: [{ direction: "asc" }, { name: "asc" }] }),
+      tx.financialMovement.findMany({ where: { company_id: context.membership.company_id }, include: { account: true, category: true, creator: { include: { user: true } } }, orderBy: [{ occurred_on: "desc" }, { created_at: "desc" }], take: 50 }),
+    ]);
+    const balances = await tx.financialMovement.groupBy({ by: ["account_id", "direction"], where: { company_id: context.membership.company_id }, _sum: { amount: true } });
+    return { accounts, categories, movements, balances };
+  });
+  const accountBalances = new Map<string, number>();
+  for (const balance of data.balances) {
+    const value = Number(balance._sum.amount ?? 0) * (balance.direction === "income" ? 1 : -1);
+    accountBalances.set(balance.account_id, (accountBalances.get(balance.account_id) ?? 0) + value);
+  }
+  return <main className="page-shell">
+    <header className="page-header"><div><div className="eyebrow">FIRMA · FINANCE</div><h1>Finance</h1><p>Skutečné pohyby na bankovních účtech a pokladnách. Faktury a daňová evidence přibudou jako samostatná vrstva.</p></div><Link href="/">Zpět na přehled</Link></header>
+    {params.account === "created" && <p role="status">Účet nebo pokladna byla založena.</p>}
+    {params.category === "created" && <p role="status">Kategorie byla vytvořena.</p>}
+    {params.movement === "created" && <p role="status">Finanční pohyb byl zaevidován.</p>}
+    <section className="panel"><h2>Účty a pokladny</h2>
+      {data.accounts.length === 0 ? <p>Zatím není založen žádný bankovní účet ani pokladna.</p> : <div className="worklog-list">{data.accounts.map(account => <article className="worklog-row" key={account.id}><div className="worklog-main"><strong>{account.name}</strong><span>{account.account_type === "bank" ? "Bankovní účet" : "Pokladna"} · {account.currency}{account.bank_account_number ? " · " + account.bank_account_number + (account.bank_code ? "/" + account.bank_code : "") : ""}{account.iban ? " · " + account.iban : ""}{!account.is_active ? " · neaktivní" : ""}</span></div><strong>{money(accountBalances.get(account.id) ?? 0, account.currency)}</strong></article>)}</div>}
+      {canManageAccounts && <><h3>Přidat účet nebo pokladnu</h3><form action={createFinanceAccount} className="worklog-form">
+        <label>Typ<select name="account_type" defaultValue="bank"><option value="bank">Bankovní účet</option><option value="cash">Pokladna</option></select></label>
+        <label>Název<input name="name" required maxLength={120} placeholder="Hlavní účet" /></label>
+        <label>Měna<input name="currency" defaultValue="CZK" required maxLength={3} /></label>
+        <label>Číslo účtu<input name="bank_account_number" maxLength={64} /></label>
+        <label>Kód banky<input name="bank_code" maxLength={8} /></label>
+        <label>IBAN<input name="iban" maxLength={34} /></label>
+        <label>Počáteční zůstatek<input name="opening_amount" type="number" min="0" step="0.01" /></label>
+        <label>Směr počátečního zůstatku<select name="opening_direction"><option value="income">Kladný zůstatek</option><option value="expense">Záporný zůstatek</option></select></label>
+        <label>Datum počátečního zůstatku<input name="opening_date" type="date" /></label>
+        <button type="submit">Založit účet</button>
+      </form></>}
+    </section>
+    <section className="panel"><h2>Kategorie příjmů a výdajů</h2>
+      {data.categories.length === 0 ? <p>Zatím nejsou vytvořené žádné kategorie.</p> : <div className="worklog-list">{data.categories.map(category => <article className="worklog-row" key={category.id}><div className="worklog-main"><strong>{category.name}</strong><span>{category.direction === "income" ? "Příjem" : "Výdaj"} · {category.code} · {category.tax_deductible ? "daňově uznatelná" : "bez daňového označení"}</span></div></article>)}</div>}
+      {canManageCategories && <><h3>Přidat kategorii</h3><form action={createFinanceCategory} className="worklog-form">
+        <label>Směr<select name="direction"><option value="income">Příjem</option><option value="expense">Výdaj</option></select></label>
+        <label>Název<input name="name" required maxLength={120} /></label>
+        <label>Interní kód<input name="code" required maxLength={40} placeholder="material" /></label>
+        <label>Daňová uznatelnost<select name="tax_deductible"><option value="no">Neurčeno / neuznatelné</option><option value="yes">Daňově uznatelné</option></select></label>
+        <button type="submit">Přidat kategorii</button>
+      </form></>}
+    </section>
+    {canCreateMovements && <section className="panel"><h2>Nový příjem nebo výdaj</h2>
+      {data.accounts.filter(account => account.is_active).length === 0 ? <p>Nejdřív založte bankovní účet nebo pokladnu.</p> : <form action={createFinancialMovement} className="worklog-form">
+        <label>Účet<select name="account_id" required>{data.accounts.filter(account => account.is_active).map(account => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label>
+        <label>Typ pohybu<select name="direction"><option value="income">Příjem</option><option value="expense">Výdaj</option></select></label>
+        <label>Datum<input name="occurred_on" type="date" required /></label>
+        <label>Částka<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+        <label>Protistrana<input name="counterparty" maxLength={200} /></label>
+        <label>Popis<input name="description" maxLength={500} /></label>
+        <label>Externí reference<input name="external_reference" maxLength={120} /></label>
+        <label>Kategorie<select name="category_id"><option value="">Bez kategorie</option>{data.categories.map(category => <option key={category.id} value={category.id}>{category.direction === "income" ? "Příjem" : "Výdaj"} · {category.name}</option>)}</select></label>
+        <button type="submit">Zaevidovat pohyb</button>
+      </form>}
+    </section>}
+    <section className="panel"><h2>Poslední pohyby</h2>
+      {data.movements.length === 0 ? <p>Žádné finanční pohyby zatím nejsou evidovány.</p> : <div className="worklog-list">{data.movements.map(movement => <article className="worklog-row" key={movement.id}><div className="worklog-main"><strong>{movement.description || (movement.movement_kind === "opening" ? "Počáteční zůstatek" : "Finanční pohyb")}</strong><span>{date(movement.occurred_on)} · {movement.account.name} · {movement.category?.name ?? "Bez kategorie"} · {movement.counterparty ?? movement.creator.user.name}</span></div><strong>{movement.direction === "income" ? "+" : "−"}{money(Number(movement.amount), movement.currency)}</strong></article>)}</div>}
+    </section>
+  </main>;
+}
