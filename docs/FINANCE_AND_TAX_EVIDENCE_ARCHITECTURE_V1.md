@@ -147,3 +147,14 @@ The following implementation slices are present on branch architecture/database-
 Supplier payment allocations never create another expense movement. They only explain which received document an already-recorded outgoing movement paid. Allocations are constrained by supplier document total and source movement amount, currency and direction. An allocated movement cannot be reversed until its document allocation is removed or corrected. The original money movement remains intact when an allocation is removed.
 
 Not yet implemented: numbered cash vouchers, non-cash settlements, supplier document edit/version history, receivables/payables ageing and reminders, richer tax report classifications and annual export mapping, and customer portal invoice publication. These remain subsequent finance stages.
+
+
+## Pokladní doklady V1
+
+- Každý skutečný příjem nebo výdaj na účtu typu `cash` automaticky vytvoří právě jeden pokladní doklad. Vzniká databázovým triggerem ve stejné transakci jako finanční pohyb, takže nevznikne doklad bez pohybu ani pohyb bez dokladu.
+- Počáteční zůstatek pokladny pokladní doklad nevytváří. Bankovní pohyby rovněž nevytvářejí pokladní doklady.
+- Příjmové doklady používají číselnou řadu `PPD-YYYY-NNNN`, výdajové `VPD-YYYY-NNNN`. Číslování je oddělené podle firmy, roku a typu a je bezpečné při souběžném vkládání.
+- Storno hotovostního pohybu vytvoří opačný pokladní doklad, který je propojený s původním dokladem. Původní doklad ani pohyb se nemažou.
+- Částka, měna, datum, typ, číslo a vazba na pohyb jsou neměnné. Opravit lze protistranu a účel platby, vždy s povinným důvodem, samostatným change logem a auditní událostí.
+- Pokladní doklad má tiskovou obrazovku pro tisk nebo uložení do PDF přes prohlížeč. Samostatný binární PDF archiv zatím nevzniká.
+- Přístup je tenant-scoped přes RLS. Aplikační role nemůže doklady přímo vytvářet ani mazat; vznikají automaticky při vložení finančního pohybu.
