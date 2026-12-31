@@ -98,6 +98,7 @@ model Company {
   jobDirectCosts  JobDirectCost[]
   offers          Offer[]
   offerDecisions  OfferDecision[]
+  portalJobMessages PortalJobMessage[]
 
   @@map("companies")
 }
@@ -115,6 +116,7 @@ model User {
   memberships   Membership[]
   auditLogs     AuditLog[]
   portalIdentities CustomerPortalIdentity[]
+  sentPortalMessages PortalJobMessage[]
 
   @@map("users")
 }
@@ -184,6 +186,7 @@ model Membership {
   offersCreated       Offer[] @relation("OfferCreator")
   offerVersionsCreated OfferVersion[] @relation("OfferVersionCreator")
   offerVersionsPublished OfferVersion[] @relation("OfferVersionPublisher")
+  portalMessagesSent PortalJobMessage[]
 
   @@unique([company_id, id])
   @@unique([company_id, user_id])
@@ -242,6 +245,27 @@ model CustomerPortalIdentity {
   @@index([company_id, customer_id, status])
   @@map("customer_portal_identities")
   offerDecisions OfferDecision[]
+  portalMessages PortalJobMessage[]
+}
+
+
+model PortalJobMessage {
+  id                       String                  @id @default(uuid(7)) @db.Uuid
+  company_id               String                  @db.Uuid
+  job_id                   String                  @db.Uuid
+  sender_user_id           String                  @db.Uuid
+  sender_membership_id     String?                 @db.Uuid
+  sender_portal_identity_id String?                @db.Uuid
+  body                     String                  @db.VarChar(4000)
+  created_at               DateTime                @default(now()) @db.Timestamptz(3)
+  job                      Job                     @relation(fields: [company_id, job_id], references: [company_id, id], onDelete: Restrict)
+  sender                   User                    @relation(fields: [sender_user_id], references: [id], onDelete: Restrict)
+  membership               Membership?             @relation(fields: [company_id, sender_membership_id], references: [company_id, id], onDelete: Restrict)
+  portalIdentity           CustomerPortalIdentity? @relation(fields: [company_id, sender_portal_identity_id], references: [company_id, id], onDelete: Restrict)
+
+  @@unique([company_id, id])
+  @@index([company_id, job_id, created_at])
+  @@map("portal_job_messages")
 }
 
 model CustomerPortalAccessToken {
@@ -322,6 +346,7 @@ model Job {
   jobCostPlans            JobCostPlan[]
   directCosts             JobDirectCost[]
   offers                  Offer[]
+  portalMessages          PortalJobMessage[]
 
   @@unique([company_id, id])
   @@unique([company_id, customer_id, id])
