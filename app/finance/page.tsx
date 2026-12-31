@@ -9,7 +9,8 @@ const date = (value: Date) => new Intl.DateTimeFormat("cs-CZ", { timeZone: "UTC"
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ account?: string; category?: string; movement?: string }> }) {
   const context = await requirePermission("finance.view");
-  const params = await searchParams;\n  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());
+  const params = await searchParams;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());
   const canManageAccounts = context.permissions.has("*") || context.permissions.has("finance.accounts.manage");
   const canManageCategories = context.permissions.has("*") || context.permissions.has("finance.categories.manage");
   const canCreateMovements = context.permissions.has("*") || context.permissions.has("finance.movements.create");
