@@ -18,7 +18,7 @@ export async function GET(request:NextRequest){
   LEFT JOIN finance_categories cat ON cat.company_id=m.company_id AND cat.id=m.category_id
   LEFT JOIN payment_allocations p ON p.company_id=m.company_id AND p.movement_id=m.id
   LEFT JOIN billing_documents d ON d.company_id=p.company_id AND d.id=p.document_id
-  WHERE m.company_id=\${c.membership.company_id}::uuid AND m.occurred_on BETWEEN \u0024{from}::date AND \u0024{to}::date
+  WHERE m.company_id=\${c.membership.company_id}::uuid AND m.occurred_on BETWEEN \${from}::date AND \${to}::date
   GROUP BY m.id,a.name,a.account_type,cat.code,cat.name,cat.tax_treatment
   ORDER BY m.occurred_on,m.created_at\`);
  const header=["Datum","Směr","Částka","Měna","Účet/pokladna","Typ účtu","Protistrana","Kategorie","Kód kategorie","Daňové zařazení","Přiřazeno k dokladům","Přiřazená částka","Popis","Reference","ID pohybu"];
