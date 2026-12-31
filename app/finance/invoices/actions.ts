@@ -57,7 +57,7 @@ export async function addBillingDocumentItem(form:FormData){
     ${description},${qty}::numeric,${unit||null},${price}::numeric,${vat===""?null:vat}::numeric,
     round(${qty}::numeric*${price}::numeric,2),
     round(${qty}::numeric*${price}::numeric*COALESCE(${vat===""?null:vat}::numeric,0)/100,2),
-    round(${qty}::numeric*${price}::numeric*(1+COALESCE(${vat===""?null:vat}::numeric,0)/100),2)`;
+    round(${qty}::numeric*${price}::numeric,2)+round(${qty}::numeric*${price}::numeric*COALESCE(${vat===""?null:vat}::numeric,0)/100,2)`;
   await recordAuditEvent(tx,{companyId:c.membership.company_id,userId:c.user.id,action:"finance.billing_item_created",entity:"billing_document_item",entityId:id,data:{documentId,description}});
  });
  revalidatePath("/finance/invoices/"+documentId);redirect("/finance/invoices/"+documentId+"?item=added");
