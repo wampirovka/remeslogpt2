@@ -27,7 +27,12 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.view')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.accounts.manage')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.categories.manage')
-     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.movements.create')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.view')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.manage')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.issue')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.payments.allocate')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.tax_export') THEN
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.movements.create')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.view')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.manage')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.issue')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.payments.allocate')
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.tax_export') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
   END IF;
 
