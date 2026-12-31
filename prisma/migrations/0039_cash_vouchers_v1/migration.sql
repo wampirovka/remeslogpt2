@@ -56,6 +56,9 @@ CREATE TABLE cash_voucher_change_log (
 );
 CREATE INDEX cash_voucher_change_log_lookup_idx ON cash_voucher_change_log(company_id,voucher_id,changed_at DESC);
 
+ALTER TABLE cash_voucher_sequences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cash_voucher_sequences FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant ON cash_voucher_sequences USING(company_id=app_company()) WITH CHECK(company_id=app_company());
 ALTER TABLE cash_vouchers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cash_vouchers FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant ON cash_vouchers USING(company_id=app_company()) WITH CHECK(company_id=app_company());
