@@ -37,7 +37,7 @@ export default async function BillingDocumentDetail({params,searchParams}:{param
    tx.$queryRaw<any[]>\`SELECT m.id,m.occurred_on,m.amount,m.currency,m.counterparty,m.description,a.name AS account_name,
     m.amount-COALESCE((SELECT sum(p.amount) FROM payment_allocations p WHERE p.company_id=m.company_id AND p.movement_id=m.id),0) AS unallocated
     FROM financial_movements m JOIN finance_accounts a ON a.company_id=m.company_id AND a.id=m.account_id
-    WHERE m.company_id=\${c.membership.company_id}::uuid AND m.direction='income' AND m.movement_kind<>'reversal'
+    WHERE m.company_id=\${c.membership.company_id}::uuid AND m.direction='income' AND m.movement_kind='transaction' AND NOT EXISTS(SELECT 1 FROM financial_movements r WHERE r.company_id=m.company_id AND r.reverses_movement_id=m.id)
       AND m.currency=\${docs[0].currency}::char(3)
       AND m.amount>COALESCE((SELECT sum(p.amount) FROM payment_allocations p WHERE p.company_id=m.company_id AND p.movement_id=m.id),0)
     ORDER BY m.occurred_on DESC LIMIT 100\`,
