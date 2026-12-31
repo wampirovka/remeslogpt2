@@ -1,6 +1,7 @@
 -- Finance V1 foundation: accounts, categories and immutable cash/bank ledger.
 CREATE TYPE "FinanceAccountType" AS ENUM ('bank','cash');
 CREATE TYPE "FinancialDirection" AS ENUM ('income','expense');
+CREATE TYPE "FinanceTaxTreatment" AS ENUM ('unknown','deductible','non_deductible');
 CREATE TYPE "FinancialMovementKind" AS ENUM ('opening','transaction','reversal');
 
 INSERT INTO permissions(code,description) VALUES
@@ -38,7 +39,7 @@ CREATE TABLE finance_categories (
  direction "FinancialDirection" NOT NULL,
  code varchar(40) NOT NULL,
  name varchar(120) NOT NULL,
- tax_deductible boolean NOT NULL DEFAULT false,
+ tax_treatment "FinanceTaxTreatment" NOT NULL DEFAULT 'unknown',
  is_active boolean NOT NULL DEFAULT true,
  created_by uuid NOT NULL,
  created_at timestamptz(3) NOT NULL DEFAULT now(),
@@ -123,9 +124,9 @@ RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Finance categories cannot be deleted.' USING ERRCODE='55000'; END IF;
  IF TG_OP='UPDATE' AND ROW(NEW.id,NEW.company_id,NEW.direction,NEW.code,NEW.name,
-   NEW.tax_deductible,NEW.created_by,NEW.created_at)
+   NEW.tax_treatment,NEW.created_by,NEW.created_at)
    IS DISTINCT FROM ROW(OLD.id,OLD.company_id,OLD.direction,OLD.code,OLD.name,
-   OLD.tax_deductible,OLD.created_by,OLD.created_at) THEN
+   OLD.tax_treatment,OLD.created_by,OLD.created_at) THEN
    RAISE EXCEPTION 'Finance category identity is immutable.' USING ERRCODE='55000';
  END IF;
  RETURN NEW;
