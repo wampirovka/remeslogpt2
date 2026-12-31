@@ -167,3 +167,26 @@ export async function reverseFinancialMovement(formData: FormData) {
   revalidatePath("/finance/invoices");
   redirect("/finance?movement=reversed");
 }
+
+
+export async function correctCashVoucher(formData: FormData) {
+  const context = await requirePermission("finance.vouchers.manage");
+  const voucherId = String(formData.get("voucher_id") ?? "");
+  const counterparty = String(formData.get("counterparty") ?? "").trim();
+  const purpose = String(formData.get("purpose") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!UUID.test(voucherId)) throw new Error("Neplatný pokladní doklad.");
+  if (counterparty.length > 200 || purpose.length > 500) throw new Error("Text pokladního dokladu je příliš dlouhý.");
+  if (reason.length < 5 || reason.length > 1000) throw new Error("Důvod opravy musí mít 5 až 1000 znaků.");
+  await withContext(context.user.id, context.membership.company_id, async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.change_reason', ${reason}, true)`;
+    const result = await tx.cashVoucher.updateMany({
+      where: { id: voucherId, company_id: context.membership.company_id },
+      data: { counterparty: counterparty || null, purpose: purpose || null },
+    });
+    if (result.count !== 1) throw new Error("Pokladní doklad nebyl nalezen.");
+  });
+  revalidatePath("/finance");
+  revalidatePath("/finance/cash-vouchers/" + voucherId);
+  redirect("/finance?voucher=corrected");
+}
