@@ -135,6 +135,14 @@ The following implementation slices are present on branch architecture/database-
 - database checks for account currency, category direction, one opening balance per account, and exact one-time reversal linkage;
 - balances are calculated from the movement ledger;
 - server-side permissions, tenant RLS, audit events, and SQL invariant tests;
-- initial Finance page with account/cashbox, category, movement forms and recent movement list.
+- initial Finance page with account/cashbox, category, movement forms and recent movement list;
+- issued customer documents: invoices, advance requests, final invoices, advance tax documents and credit notes;
+- partial incoming payment allocations and advance deductions, with database guards against double use and over-allocation;
+- reason-required corrections to issued document fields, items, payment allocations and advance applications, with before/after snapshots and audit events;
+- CSV tax-evidence exports from actual bank/cash movements, plus a category summary;
+- supplier payment allocations linking received purchase documents to actual outgoing movements, including partial payments, one movement split across documents, reason-required amount corrections/removal, and immutable change history;
+- supplier payment allocation page at /finance/payables.
 
-Not yet implemented in this slice: document headers/versions, received supplier document normalization, payment allocations, non-cash settlements, cash vouchers, receivables/payables, tax-evidence reports, and customer portal invoices. Those remain the next finance stages.
+Supplier payment allocations never create another expense movement. They only explain which received document an already-recorded outgoing movement paid. Allocations are constrained by supplier document total and source movement amount, currency and direction. An allocated movement cannot be reversed until its document allocation is removed or corrected. The original money movement remains intact when an allocation is removed.
+
+Not yet implemented: numbered cash vouchers, non-cash settlements, supplier document edit/version history, receivables/payables ageing and reminders, richer tax report classifications and annual export mapping, and customer portal invoice publication. These remain subsequent finance stages.
