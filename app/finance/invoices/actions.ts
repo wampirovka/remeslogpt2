@@ -24,7 +24,7 @@ export async function createBillingDocument(form:FormData){
  const dueDate=String(form.get("due_date")??"")?date(String(form.get("due_date"))):null;
  const note=String(form.get("note")??"").trim();
  if(!UUID.test(customerId)||(jobId&&!UUID.test(jobId)))throw new Error("Vyberte platného zákazníka a zakázku.");
- if(!["advance_request","invoice","final_invoice","credit_note"].includes(type))throw new Error("Neplatný typ dokladu.");
+ if(!["advance_request","invoice","final_invoice"].includes(type))throw new Error("Neplatný typ dokladu.");
  if(title.length<2||title.length>200||note.length>3000)throw new Error("Zkontrolujte název a poznámku dokladu.");
  const id=randomUUID();
  await withContext(c.user.id,c.membership.company_id,async tx=>{
