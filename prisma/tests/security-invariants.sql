@@ -27,7 +27,7 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.view')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.accounts.manage')
      OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.categories.manage')
-     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.movements.create') THEN
+     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.movements.create')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.view')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.manage')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.documents.issue')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.payments.allocate')\n     OR NOT EXISTS (SELECT 1 FROM permissions WHERE code = 'finance.tax_export') THEN
     RAISE EXCEPTION 'Required customer/job permission codes are missing';
   END IF;
 
@@ -91,7 +91,7 @@ BEGIN
     RAISE EXCEPTION 'remeslo_web must be able to append audit_logs';
   END IF;
 
-  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items','offer_decisions','portal_job_messages','finance_accounts','finance_categories','financial_movements']
+  FOREACH protected_table IN ARRAY ARRAY['companies','memberships','roles','role_permissions','customers','customer_contacts','customer_addresses','jobs','audit_logs','customer_portal_identities','customer_portal_access_tokens','materials','stock_locations','stock_movements','stock_movement_lines','stock_valuation_balances','labor_cost_rates','job_cost_plans','job_cost_plan_versions','job_cost_plan_items','job_direct_costs','offers','offer_versions','offer_items','offer_decisions','portal_job_messages','finance_accounts','finance_categories','financial_movements','billing_documents','billing_document_items','payment_allocations','advance_applications','billing_document_change_log','payment_allocation_change_log']
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity
       INTO rls_enabled, rls_forced
@@ -292,3 +292,43 @@ BEGIN
     RAISE EXCEPTION 'Financial movements must be readable/appendable but immutable';
   END IF;
 END $$;
+
+DO $billing_security$
+BEGIN
+ IF NOT has_table_privilege('remeslo_web','billing_documents','SELECT')
+    OR NOT has_table_privilege('remeslo_web','billing_documents','INSERT')
+    OR NOT has_table_privilege('remeslo_web','billing_documents','UPDATE')
+    OR has_table_privilege('remeslo_web','billing_documents','DELETE') THEN
+   RAISE EXCEPTION 'Billing documents must be readable, creatable and correctable but not deletable';
+ END IF;
+ IF NOT has_table_privilege('remeslo_web','billing_document_items','SELECT')
+    OR NOT has_table_privilege('remeslo_web','billing_document_items','INSERT')
+    OR NOT has_table_privilege('remeslo_web','billing_document_items','UPDATE')
+    OR NOT has_table_privilege('remeslo_web','billing_document_items','DELETE') THEN
+   RAISE EXCEPTION 'Billing document items must support audited corrections';
+ END IF;
+ IF NOT has_table_privilege('remeslo_web','payment_allocations','SELECT')
+    OR NOT has_table_privilege('remeslo_web','payment_allocations','INSERT')
+    OR NOT has_table_privilege('remeslo_web','payment_allocations','UPDATE')
+    OR NOT has_table_privilege('remeslo_web','payment_allocations','DELETE') THEN
+   RAISE EXCEPTION 'Payment allocations must support audited corrections';
+ END IF;
+ IF NOT has_table_privilege('remeslo_web','advance_applications','SELECT')
+    OR NOT has_table_privilege('remeslo_web','advance_applications','INSERT')
+    OR NOT has_table_privilege('remeslo_web','advance_applications','UPDATE')
+    OR NOT has_table_privilege('remeslo_web','advance_applications','DELETE') THEN
+   RAISE EXCEPTION 'Advance applications must support audited corrections';
+ END IF;
+ IF NOT has_table_privilege('remeslo_web','billing_document_change_log','SELECT')
+    OR NOT has_table_privilege('remeslo_web','billing_document_change_log','INSERT')
+    OR has_table_privilege('remeslo_web','billing_document_change_log','UPDATE')
+    OR has_table_privilege('remeslo_web','billing_document_change_log','DELETE')
+    OR has_table_privilege('remeslo_web','billing_document_change_log','TRUNCATE')
+    OR NOT has_table_privilege('remeslo_web','payment_allocation_change_log','SELECT')
+    OR NOT has_table_privilege('remeslo_web','payment_allocation_change_log','INSERT')
+    OR has_table_privilege('remeslo_web','payment_allocation_change_log','UPDATE')
+    OR has_table_privilege('remeslo_web','payment_allocation_change_log','DELETE')
+    OR has_table_privilege('remeslo_web','payment_allocation_change_log','TRUNCATE') THEN
+   RAISE EXCEPTION 'Finance change history must be append-only';
+ END IF;
+END $billing_security$;
