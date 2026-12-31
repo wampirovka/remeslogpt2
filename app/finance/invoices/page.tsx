@@ -28,7 +28,7 @@ export default async function InvoicesPage(){
    <label>Zakázka (nepovinná)<select name="job_id"><option value="">Bez zakázky</option>{data.jobs.map(x=><option key={x.id} value={x.id}>{x.job_number} · {x.title} · {x.customer.name}</option>)}</select></label>
    <label>Název / účel<input name="title" required maxLength={200} placeholder="Záloha na realizaci koupelny"/></label>
    <label>Datum vystavení<input type="date" name="issue_date" defaultValue={new Date().toISOString().slice(0,10)} required/></label>
-   <label>Splatnost<input type="date" name="due_date"/></label>
+   <label>Splatnost<input type="date" name="due_date"/></label><label>Datum uskutečnění zdanitelného plnění<input type="date" name="taxable_supply_date"/></label>
    <label>Poznámka<input name="note" maxLength={3000}/></label>
    <button type="submit">Vytvořit koncept</button>
   </form></section>}
