@@ -452,3 +452,15 @@ END $$;
 DROP TRIGGER payment_allocations_change_audit ON payment_allocations;
 CREATE TRIGGER payment_allocations_change_audit BEFORE INSERT OR UPDATE OR DELETE ON payment_allocations
  FOR EACH ROW EXECUTE FUNCTION billing_payment_allocation_audit();
+
+CREATE FUNCTION guard_billing_document_item_identity()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_OP='UPDATE' AND ROW(NEW.id,NEW.company_id,NEW.document_id)
+    IS DISTINCT FROM ROW(OLD.id,OLD.company_id,OLD.document_id) THEN
+   RAISE EXCEPTION 'A document item cannot be moved to another document.' USING ERRCODE='55000';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER billing_document_items_identity_guard BEFORE UPDATE ON billing_document_items
+ FOR EACH ROW EXECUTE FUNCTION guard_billing_document_item_identity();
