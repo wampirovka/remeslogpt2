@@ -123,3 +123,18 @@ Double-entry bookkeeping, payroll, bank-feed automation, automatic FX conversion
 8. Reversals preserve original history and require a reason.
 9. Tenant isolation and role checks are enforced at both application and database boundaries.
 10. Tax reports reconcile to the underlying movements and show unallocated/unclassified amounts instead of silently inventing classifications.
+
+
+## Current implementation slice
+
+The first database and UI slice is implemented on branch architecture/database-v2:
+- company-scoped bank/cash accounts with currency and bank identifiers;
+- optional opening balance represented as a ledger movement, not an editable account balance;
+- company-scoped income/expense categories with a three-state tax treatment (unknown, deductible, non-deductible); unknown is the default and no tax conclusion is inferred;
+- immutable financial movements for opening balances and actual income/expense entries;
+- database checks for account currency, category direction, one opening balance per account, and exact one-time reversal linkage;
+- balances are calculated from the movement ledger;
+- server-side permissions, tenant RLS, audit events, and SQL invariant tests;
+- initial Finance page with account/cashbox, category, movement forms and recent movement list.
+
+Not yet implemented in this slice: document headers/versions, received supplier document normalization, payment allocations, non-cash settlements, cash vouchers, receivables/payables, tax-evidence reports, and customer portal invoices. Those remain the next finance stages.
