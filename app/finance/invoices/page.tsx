@@ -23,7 +23,7 @@ export default async function InvoicesPage(){
  return <main className="page-shell">
   <header className="page-header"><div><div className="eyebrow">FIRMA · FINANCE</div><h1>Fakturace</h1><p>Vydané doklady, zálohy a skutečně přijaté platby.</p></div><Link href="/finance">Finance</Link></header>
   {canManage&&<section className="panel"><h2>Nový doklad</h2><form action={createBillingDocument} className="worklog-form">
-   <label>Typ dokladu<select name="document_type"><option value="invoice">Faktura</option><option value="advance_request">Zálohová faktura / výzva</option><option value="final_invoice">Konečná faktura</option><option value="credit_note">Dobropis</option></select></label>
+   <label>Typ dokladu<select name="document_type"><option value="invoice">Faktura</option><option value="advance_request">Zálohová faktura / výzva</option><option value="final_invoice">Konečná faktura</option></select></label>
    <label>Zákazník<select name="customer_id" required><option value="">Vyberte zákazníka</option>{data.customers.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
    <label>Zakázka (nepovinná)<select name="job_id"><option value="">Bez zakázky</option>{data.jobs.map(x=><option key={x.id} value={x.id}>{x.job_number} · {x.title} · {x.customer.name}</option>)}</select></label>
    <label>Název / účel<input name="title" required maxLength={200} placeholder="Záloha na realizaci koupelny"/></label>
