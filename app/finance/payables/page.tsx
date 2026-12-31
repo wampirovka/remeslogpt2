@@ -28,7 +28,7 @@ export default async function SupplierPaymentsPage({searchParams}:{searchParams:
   <section className="panel"><h2>Přehled přijatých dokladů</h2>
    {data.documents.length===0?<p>Nejsou evidované žádné přijaté doklady.</p>:<div className="worklog-list">{data.documents.map(doc=>{
     const paid=doc.paymentAllocations.reduce((sum,a)=>sum+Number(a.amount),0);
-    return <article className="worklog-row" key={doc.id}><div className="worklog-main"><strong>{doc.supplier_name||"Neznámý dodavatel"} · {doc.supplier_document_number||"Bez čísla dokladu"}</strong><span>{date(doc.issued_on)} · {doc.purchaseItems?.length??0} položek · Uhrazено {money(paid,doc.currency)}</span><span>{doc.note||"Bez poznámky"}</span><Link href={"/purchases/"+doc.id}>Otevřít přijatý doklad</Link></div><strong>{money(Math.max(0,Number(doc.total)-paid),doc.currency)} zbývá</strong></article>;
+    return <article className="worklog-row" key={doc.id}><div className="worklog-main"><strong>{doc.supplier_name||"Neznámý dodavatel"} · {doc.supplier_document_number||"Bez čísla dokladu"}</strong><span>{date(doc.issued_on)} · Uhrazeno {money(paid,doc.currency)}</span><span>{doc.note||"Bez poznámky"}</span><Link href={"/purchases/"+doc.id}>Otevřít přijatý doklad</Link></div><strong>{money(Math.max(0,Number(doc.total)-paid),doc.currency)} zbývá</strong></article>;
    })}</div>}
   </section>
   {canManage&&<section className="panel"><h2>Přiřadit skutečnou úhradu</h2>
