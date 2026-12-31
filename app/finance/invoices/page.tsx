@@ -7,7 +7,8 @@ const money=(n:string|number,c:string)=>new Intl.NumberFormat("cs-CZ",{style:"cu
 const date=(v:Date|string)=>new Intl.DateTimeFormat("cs-CZ",{timeZone:"UTC"}).format(new Date(v));
 const labels:Record<string,string>={advance_request:"Záloha",invoice:"Faktura",final_invoice:"Konečná faktura",advance_tax_document:"Daňový doklad k záloze",credit_note:"Dobropis"};
 export default async function InvoicesPage(){
- const c=await requirePermission("finance.documents.view"),canManage=c.permissions.has("*")||c.permissions.has("finance.documents.manage");\n const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Prague"}).format(new Date());
+ const c=await requirePermission("finance.documents.view"),canManage=c.permissions.has("*")||c.permissions.has("finance.documents.manage");
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Prague"}).format(new Date());
  const data=await withContext(c.user.id,c.membership.company_id,async tx=>{
   const [customers,jobs,docs]=await Promise.all([
    tx.customer.findMany({where:{company_id:c.membership.company_id,archived_at:null},orderBy:{name:"asc"}}),
