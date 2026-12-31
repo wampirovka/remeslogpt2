@@ -8,6 +8,7 @@ import WorkLogPanel from "./worklog-panel";
 import { recordJobStockMovement } from "../../stock/actions";
 import { saveJobCostPlanItem, deleteJobCostPlanItem, publishJobCostPlan } from "../cost-plan-actions";
 import { createJobDirectCost, voidJobDirectCost, importPurchaseAllocationAsDirectCost } from "../direct-cost-actions";
+import { sendCompanyPortalMessage } from "../../portal/message-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export default async function JobDetailPage({
   const canManageCostPlan = context.permissions.has("*") || context.permissions.has("jobs.cost_plan.manage");
   const canConsumeStock = context.permissions.has("*") || context.permissions.has("stock.consume");
   const canReturnStock = context.permissions.has("*") || context.permissions.has("stock.return");
+  const canViewPortalMessages = context.permissions.has("*") || context.permissions.has("jobs.portal_messages");
   const [job, activeMembers, materialAllocations, stockLocation, stockMaterials, stockEntries, returnableLines, jobCostSummary] = await withContext(context.user.id, context.membership.company_id, async (tx) => {
     const foundJob = await tx.job.findFirst({
       where: {
@@ -183,6 +185,14 @@ export default async function JobDetailPage({
     return [foundJob, members, allocations, location, materials, entries, returnable, costs[0] ?? null] as const;
   });
   if (!job) notFound();
+  const portalMessages = canViewPortalMessages ? await withContext(context.user.id, context.membership.company_id, (tx) =>
+    tx.portalJobMessage.findMany({
+      where: { company_id: context.membership.company_id, job_id: job.id },
+      orderBy: [{ created_at: "asc" }, { id: "asc" }],
+      include: { sender: { select: { name: true, email: true } } },
+    }),
+  ) : [];
+
 
   const costPlan = canViewCostPlan ? await withContext(context.user.id, context.membership.company_id, async (tx) => {
     return tx.$queryRaw<Array<{
@@ -427,6 +437,21 @@ export default async function JobDetailPage({
       </section>
 
       <DiaryPanel jobId={job.id} userId={context.user.id} companyId={context.membership.company_id} canCreate={canCreateDiary} canEdit={canEditDiary} />
+      {canViewPortalMessages && <section className="dashboard-section" style={{marginTop:20}}>
+        <h2>Komunikace se zákazníkem</h2>
+        {portalMessages.length===0 ? <p>Zatím zde nejsou žádné zprávy.</p> : <div className="job-list">
+          {portalMessages.map(message=><article className="job-row" key={message.id}>
+            <div className="job-main"><strong>{message.sender.name || message.sender.email} · {message.sender_membership_id ? "Firma" : "Zákazník"}</strong>
+              <small>{message.created_at.toLocaleString("cs-CZ")}</small><p style={{whiteSpace:"pre-wrap"}}>{message.body}</p>
+            </div>
+          </article>)}
+        </div>}
+        <form action={sendCompanyPortalMessage} className="form-grid" style={{marginTop:14}}>
+          <input type="hidden" name="job_id" value={job.id}/>
+          <label>Odpověď zákazníkovi<textarea name="body" required maxLength={4000} rows={4}/></label>
+          <button type="submit" className="primary-button">Odeslat zprávu</button>
+        </form>
+      </section>}
 
       <WorkLogPanel jobId={job.id} workLogs={job.workLogs} canCreate={canCreateWorkLog} canReview={canReviewWorkLogs} />
 
