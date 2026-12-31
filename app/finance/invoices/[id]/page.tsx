@@ -21,32 +21,32 @@ export default async function BillingDocumentDetail({params,searchParams}:{param
  const canIssue=c.permissions.has("*")||c.permissions.has("finance.documents.issue");
  const canAllocate=c.permissions.has("*")||c.permissions.has("finance.payments.allocate");
  const data=await withContext(c.user.id,c.membership.company_id,async tx=>{
-  const docs=await tx.$queryRaw<any[]>\`SELECT d.*,c.name AS customer_name,j.job_number,j.title AS job_title FROM billing_documents d
+  const docs=await tx.$queryRaw<any[]>`SELECT d.*,c.name AS customer_name,j.job_number,j.title AS job_title FROM billing_documents d
    JOIN customers c ON c.company_id=d.company_id AND c.id=d.customer_id
    LEFT JOIN jobs j ON j.company_id=d.company_id AND j.id=d.job_id
-   WHERE d.company_id=\${c.membership.company_id}::uuid AND d.id=\${id}::uuid\`;
+   WHERE d.company_id=${c.membership.company_id}::uuid AND d.id=${id}::uuid`;
   if(!docs.length)return null;
   const [items,applications,allocations,advances,movements,changes,events]=await Promise.all([
-   tx.$queryRaw<any[]>\`SELECT * FROM billing_document_items WHERE company_id=\${c.membership.company_id}::uuid AND document_id=\${id}::uuid ORDER BY sort_order,id\`,
-   tx.$queryRaw<any[]>\`SELECT a.*,d.document_number,d.title,d.total AS advance_total FROM advance_applications a JOIN billing_documents d ON d.company_id=a.company_id AND d.id=a.advance_document_id WHERE a.company_id=\${c.membership.company_id}::uuid AND a.final_document_id=\${id}::uuid ORDER BY a.created_at\`,
-   tx.$queryRaw<any[]>\`SELECT p.*,m.occurred_on,m.amount AS movement_amount,m.currency,m.counterparty,m.description,m.external_reference,a.name AS account_name FROM payment_allocations p JOIN financial_movements m ON m.company_id=p.company_id AND m.id=p.movement_id JOIN finance_accounts a ON a.company_id=m.company_id AND a.id=m.account_id WHERE p.company_id=\${c.membership.company_id}::uuid AND p.document_id=\${id}::uuid ORDER BY m.occurred_on DESC\`,
-   tx.$queryRaw<any[]>\`SELECT d.id,d.document_number,d.title,d.total,d.currency,d.issue_date,
+   tx.$queryRaw<any[]>`SELECT * FROM billing_document_items WHERE company_id=${c.membership.company_id}::uuid AND document_id=${id}::uuid ORDER BY sort_order,id`,
+   tx.$queryRaw<any[]>`SELECT a.*,d.document_number,d.title,d.total AS advance_total FROM advance_applications a JOIN billing_documents d ON d.company_id=a.company_id AND d.id=a.advance_document_id WHERE a.company_id=${c.membership.company_id}::uuid AND a.final_document_id=${id}::uuid ORDER BY a.created_at`,
+   tx.$queryRaw<any[]>`SELECT p.*,m.occurred_on,m.amount AS movement_amount,m.currency,m.counterparty,m.description,m.external_reference,a.name AS account_name FROM payment_allocations p JOIN financial_movements m ON m.company_id=p.company_id AND m.id=p.movement_id JOIN finance_accounts a ON a.company_id=m.company_id AND a.id=m.account_id WHERE p.company_id=${c.membership.company_id}::uuid AND p.document_id=${id}::uuid ORDER BY m.occurred_on DESC`,
+   tx.$queryRaw<any[]>`SELECT d.id,d.document_number,d.title,d.total,d.currency,d.issue_date,
     COALESCE((SELECT sum(p.amount) FROM payment_allocations p WHERE p.company_id=d.company_id AND p.document_id=d.id),0) AS paid,
     COALESCE((SELECT sum(a.amount) FROM advance_applications a WHERE a.company_id=d.company_id AND a.advance_document_id=d.id),0) AS applied
-    FROM billing_documents d WHERE d.company_id=\${c.membership.company_id}::uuid AND d.customer_id=\${docs[0].customer_id}::uuid
-    AND d.document_type='advance_request' AND d.status='issued' AND d.currency=\${docs[0].currency}::char(3) ORDER BY d.issue_date DESC\`,
-   tx.$queryRaw<any[]>\`SELECT m.id,m.occurred_on,m.amount,m.currency,m.counterparty,m.description,a.name AS account_name,
+    FROM billing_documents d WHERE d.company_id=${c.membership.company_id}::uuid AND d.customer_id=${docs[0].customer_id}::uuid
+    AND d.document_type='advance_request' AND d.status='issued' AND d.currency=${docs[0].currency}::char(3) ORDER BY d.issue_date DESC`,
+   tx.$queryRaw<any[]>`SELECT m.id,m.occurred_on,m.amount,m.currency,m.counterparty,m.description,a.name AS account_name,
     m.amount-COALESCE((SELECT sum(p.amount) FROM payment_allocations p WHERE p.company_id=m.company_id AND p.movement_id=m.id),0) AS unallocated
     FROM financial_movements m JOIN finance_accounts a ON a.company_id=m.company_id AND a.id=m.account_id
-    WHERE m.company_id=\${c.membership.company_id}::uuid AND m.direction='income' AND m.movement_kind='transaction' AND NOT EXISTS(SELECT 1 FROM financial_movements r WHERE r.company_id=m.company_id AND r.reverses_movement_id=m.id)
-      AND m.currency=\${docs[0].currency}::char(3)
+    WHERE m.company_id=${c.membership.company_id}::uuid AND m.direction='income' AND m.movement_kind='transaction' AND NOT EXISTS(SELECT 1 FROM financial_movements r WHERE r.company_id=m.company_id AND r.reverses_movement_id=m.id)
+      AND m.currency=${docs[0].currency}::char(3)
       AND m.amount>COALESCE((SELECT sum(p.amount) FROM payment_allocations p WHERE p.company_id=m.company_id AND p.movement_id=m.id),0)
-    ORDER BY m.occurred_on DESC LIMIT 100\`,
-   tx.$queryRaw<any[]>\`SELECT id,entity_type,entity_id,operation,changed_at,reason,before_data,after_data FROM billing_document_change_log
-    WHERE company_id=\${c.membership.company_id}::uuid AND document_id=\${id}::uuid ORDER BY changed_at DESC LIMIT 100\`,
-   tx.$queryRaw<any[]>\`SELECT a.id,a.action,a.entity,a.entity_id,a.data,a.at,u.name AS actor_name FROM audit_logs a JOIN users u ON u.id=a.user_id
-    WHERE a.company_id=\${c.membership.company_id}::uuid AND ( (a.entity='billing_document' AND a.entity_id=\${id}::uuid) OR a.data->>'documentId'=\${id} )
-    ORDER BY a.at DESC LIMIT 100\`,
+    ORDER BY m.occurred_on DESC LIMIT 100`,
+   tx.$queryRaw<any[]>`SELECT id,entity_type,entity_id,operation,changed_at,reason,before_data,after_data FROM billing_document_change_log
+    WHERE company_id=${c.membership.company_id}::uuid AND document_id=${id}::uuid ORDER BY changed_at DESC LIMIT 100`,
+   tx.$queryRaw<any[]>`SELECT a.id,a.action,a.entity,a.entity_id,a.data,a.at,u.name AS actor_name FROM audit_logs a JOIN users u ON u.id=a.user_id
+    WHERE a.company_id=${c.membership.company_id}::uuid AND ( (a.entity='billing_document' AND a.entity_id=${id}::uuid) OR a.data->>'documentId'=${id} )
+    ORDER BY a.at DESC LIMIT 100`,
   ]);
   return {doc:docs[0],items,applications,allocations,advances,movements,changes,events};
  });
