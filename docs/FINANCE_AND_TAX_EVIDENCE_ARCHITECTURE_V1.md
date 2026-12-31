@@ -1,0 +1,125 @@
+# Finance and tax-evidence module – architecture V1
+
+Status: implementation baseline for the Řemeslo finance module. This document deliberately separates commercial documents from real money movements. It is not a claim that the current application already implements the described models.
+
+## Product scope
+
+The finance module is part of each company's operational record. It should cover the practical needs of a small Czech trade business and remain useful to companies with different tax/VAT regimes. It is not double-entry accounting, payroll, or a full ERP.
+
+V1 implementation order:
+1. Company finance and invoicing settings, numbering sequences, bank and cash accounts, income/expense categories.
+2. Issued documents: advance requests, invoices, tax documents for received advances where applicable, final invoices, credit notes. Versioned draft editing and immutable issued snapshots.
+3. Received supplier documents: invoices and receipts, item rows, attachments, tax treatment, job and stock allocations.
+4. Actual financial movements: bank/cash income and expense, partial payments, payment allocations, cash receipt/payment vouchers.
+5. Receivables/payables and tax-evidence reports/exports.
+6. Job-to-invoice workflow, customer portal publication of issued documents and payment state.
+
+The implementation can be staged, but the schema must not conflate documents with cash movements.
+
+## Core accounting rules
+
+- An issued invoice is a receivable document, not income by itself.
+- A supplier invoice is a payable document, not an expense paid by itself.
+- Income/expense cash-basis evidence originates from actual bank/cash movements and their allocations/categories.
+- A single payment may settle multiple documents; one document may be settled by multiple payments.
+- A non-cash offset between documents is a settlement, not a bank/cash movement.
+- A cash receipt/payment voucher documents a cash transaction and must reference the corresponding cash-account movement. It must not create a second independent income/expense entry.
+- A credit note is its own issued document and must preserve its relationship to the credited document.
+- Issued documents and posted financial movements are immutable in their material fields. Corrections use void/reversal/correction records with reasons and audit history.
+- Tax evidence must not double count a movement because it is linked to both a document and a job.
+
+## Data model boundaries
+
+### Company finance settings
+One company-scoped settings record:
+- legal/business identity snapshot source (name, address, IČO, DIČ, VAT payer state and applicable regime);
+- default currency, payment terms, invoice due days;
+- document numbering series and prefixes;
+- default bank account and cash account;
+- invoice footer, payment instructions, logo/file reference;
+- tax evidence preferences and fiscal-year start if required.
+
+The company/customer/supplier data may change later. An issued document stores immutable snapshots of issuer and recipient details.
+
+### Issued documents
+billing_documents is the commercial document header with a typed discriminator, company, customer, optional job, document number, issue/taxable-supply/due dates, currency, totals, status, and immutable issuer/recipient snapshots.
+
+billing_document_versions and billing_document_items hold draft/published content. Publishing freezes the version and its rows. A new revision is a new version, never an edit to a published snapshot.
+
+Initial document kinds:
+- advance payment request (proforma; not itself a tax document);
+- issued invoice;
+- tax document for a received advance, when applicable;
+- final invoice with advance settlement lines;
+- credit note.
+
+Exact document semantics and mandatory fields must be validated against current Czech legislation before production release. The schema must not assume that every advance request is a VAT tax document.
+
+### Received supplier documents
+received_documents (or the existing purchase document model after a controlled migration) stores supplier invoices, receipts, and credit notes, including:
+- supplier identity snapshot and supplier document number;
+- issue, taxable-supply and due dates;
+- currency and totals, VAT breakdown and tax-deductibility classification;
+- attachment references and item rows;
+- allocations to one or more jobs and/or stock receipts.
+
+Do not silently reinterpret existing purchase_documents. Audit its actual fields and historic data before any rename or consolidation. Keep purchase allocation and physical stock movement distinct.
+
+### Financial accounts and movements
+A company has bank and cash accounts. Account balances are derived from opening/adjustment entries plus posted movements; never maintain an independently editable balance.
+
+financial_movements records the actual receipt/payment:
+- account, income/expense direction, amount, currency, occurred date;
+- counterparty, category, note, optional job;
+- source/import reference and status;
+- optional reversal link and audit metadata.
+
+A posted movement is immutable. A correction is a reversal plus a replacement movement, linked to the original.
+
+### Settlement and allocation
+payment_allocations joins a financial movement to an issued or received document, with an allocated amount and direction. It supports partial settlement and one payment allocated to multiple documents.
+
+document_settlements records non-cash offsets between documents separately from payment allocations.
+
+The same amount cannot be allocated beyond the source movement or beyond the remaining open balance of a document. These checks must be transactional and protected against concurrent writes at database level.
+
+### Cash vouchers
+cash_documents represents numbered income and expense cash vouchers, with date, amount, counterparty, purpose, linked cash account and exactly one corresponding cash movement. It is a supporting document for the movement, not a second posting.
+
+### Categories and tax evidence
+Company-scoped income/expense categories include tax deductibility and classification metadata. The tax-evidence report is derived from actual financial movements and their allocations/categories. If a movement is split across categories or documents, allocations must preserve the exact total.
+
+Do not encode current tax rates or legal conclusions as permanent hardcoded assumptions. Keep VAT rates and tax classifications configurable/versioned and validate Czech legal requirements before production use.
+
+## Security and audit
+
+- Every row is company-scoped with composite tenant foreign keys and forced RLS, following the existing database pattern.
+- Server actions enforce fine-grained permissions; OWNER/ADMIN retain the agreed full company-management rights.
+- Financial access is separate from general job access. Employees must not automatically see invoice totals, purchase costs, margin, or tax evidence.
+- Publishing, posting, voiding, reversing, allocating, and changing finance settings are audited.
+- Published documents, posted movements, payment allocations, and cash vouchers must have database-level integrity guards, not only UI restrictions.
+- File binaries stay in private storage outside the public web root. Database rows retain metadata and references only.
+
+## Integration with jobs and customer portal
+
+- A job may produce a draft invoice from approved work, material consumption, direct costs, and accepted offer values. The user can edit line descriptions, quantities, prices, discounts, and additional work before publication.
+- Planned, actual, and billed values remain distinct.
+- Customer portal shows only documents explicitly published to that customer, plus their settlement state. Internal purchase prices, cost rates, margins, and tax categories are never exposed.
+- Portal document downloads use the existing scoped private-file access pattern.
+
+## Explicit non-goals for V1
+
+Double-entry bookkeeping, payroll, bank-feed automation, automatic FX conversion, complex EDI, foreign VAT workflows, and full warehouse ERP. CSV/Excel/PDF exports are in scope; direct bank integrations can follow later.
+
+## Acceptance invariants
+
+1. Creating an invoice does not create an income movement.
+2. Recording a supplier invoice does not create an expense movement.
+3. Recording a payment creates one movement; allocations never duplicate it.
+4. Partial and split allocations cannot exceed either side's remaining amount.
+5. A non-cash offset never changes a bank/cash account balance.
+6. A cash voucher maps to one cash movement, not two.
+7. Published document snapshots and posted movements cannot be edited or deleted.
+8. Reversals preserve original history and require a reason.
+9. Tenant isolation and role checks are enforced at both application and database boundaries.
+10. Tax reports reconcile to the underlying movements and show unallocated/unclassified amounts instead of silently inventing classifications.
