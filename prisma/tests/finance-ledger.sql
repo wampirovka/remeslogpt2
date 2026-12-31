@@ -6,8 +6,8 @@ SET LOCAL ROLE remeslo_app;
 
 INSERT INTO finance_accounts(id,company_id,account_type,name,currency,created_by)
 VALUES ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','cash','Testovací pokladna','CZK','00000000-0000-0000-0000-000000000040');
-INSERT INTO finance_categories(id,company_id,direction,code,name,tax_deductible,created_by)
-VALUES ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','income','service','Služby',false,'00000000-0000-0000-0000-000000000040');
+INSERT INTO finance_categories(id,company_id,direction,code,name,tax_treatment,created_by)
+VALUES ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','income','service','Služby','unknown','00000000-0000-0000-0000-000000000040');
 INSERT INTO financial_movements(id,company_id,account_id,direction,movement_kind,occurred_on,amount,currency,created_by,description)
 VALUES ('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','income','opening','2026-01-01',1000,'CZK','00000000-0000-0000-0000-000000000040','Počáteční zůstatek');
 INSERT INTO financial_movements(id,company_id,account_id,direction,movement_kind,occurred_on,amount,currency,category_id,created_by)
